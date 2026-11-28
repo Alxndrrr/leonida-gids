@@ -20,44 +20,63 @@ const icons = {
   book: 'M4 5h6a2 2 0 0 1 2 2v14a3 3 0 0 0-3-3H4V5Zm16 0h-6a2 2 0 0 0-2 2v14a3 3 0 0 1 3-3h5V5Z',
   key: 'M15 13a5 5 0 1 0-4-2l-7 7v3h3v-3h3v-3l2-2c1 .4 2 .4 3 0Z',
   close: 'm6 6 12 12M18 6 6 18',
+  more: 'M5 12h.01m7-.01h.01m7 0h.01',
+  link: 'M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2m2 6a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2',
+  shirt: 'm8 4-5 3 2 5 3-1v9h8v-9l3 1 2-5-5-3c-1 3-7 3-8 0Z',
+  target: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Zm0-5a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0-5h.01',
 };
 
 const ui = Object.fromEntries([
-  'gate', 'app', 'screen', 'navigation', 'sync-status', 'logout', 'toast',
-  'login-form', 'access-code', 'show-code', 'login-error', 'login-submit',
+  'screen', 'navigation', 'sync-status', 'sync-link', 'toast',
 ].map(id => [id, document.getElementById(id)]));
 
 const nav = [
   { id: 'lijst', label: 'Mijn lijst', icon: 'list' },
-  { id: 'must-do', label: 'Must do', icon: 'star', intro: 'Begin hier. Deze activiteiten springen eruit door hun beloning, opzet of kans om ze te missen.' },
-  { id: 'sidequests', label: 'Sidequests', icon: 'sidequests', intro: 'Optionele opdrachten die je kunt starten op je huidige punt in het spel.' },
+  { id: 'must-do', label: 'Must do', icon: 'star', intro: 'Optionele activiteiten die er op jouw punt in het spel uitspringen.' },
+  { id: 'sidequests', label: 'Sidequests', icon: 'sidequests', intro: 'Optionele opdrachten die je al kunt starten.' },
   { id: 'easter-eggs', label: 'Easter eggs', icon: 'sparkles', intro: 'Verborgen vondsten en verwijzingen om onderweg te ontdekken.' },
-  { id: 'activiteiten', label: 'Activiteiten', icon: 'compass', intro: 'Korte uitstapjes voor wanneer je gewoon door Leonida wilt rondstruinen.' },
+  { id: 'activiteiten', label: 'Activiteiten', icon: 'compass', intro: 'Korte uitstapjes voor vrije verkenning in Leonida.' },
+  { id: 'tips', label: 'Tips & tricks', icon: 'book', intro: 'Snelle vondsten, slimme routes en handige boosts. Pin wat je wilt terugvinden op de homepage.' },
+  { id: 'wapens', label: 'Wapens', icon: 'target', intro: 'Geselecteerde in-game wapens met vindplaats en aanbevolen uitrusting.' },
+  { id: 'kleding', label: 'Kleding', icon: 'shirt', intro: 'Outfits voor Jason en Lucia, met screenshots en de winkels waar je de stukken vindt.' },
 ];
 const categories = Object.fromEntries(nav.map(item => [item.id, item]));
+const pinnable = new Set(['tips', 'wapens', 'kleding']);
 const openTips = new Set();
 const openSources = new Set();
-const storageKey = 'leonida-gids/session';
+const storageKey = 'gta-guide/profile';
+const validProfile = /^[a-f0-9]{64}$/;
 const storage = {
-  read() { try { return localStorage.getItem(storageKey); } catch { return null; } },
-  write(token) {
-    try { token ? localStorage.setItem(storageKey, token) : localStorage.removeItem(storageKey); }
-    catch { /* The current session still works without persistent browser storage. */ }
-  },
+  read(key) { try { return localStorage.getItem(key); } catch { return null; } },
+  write(key, value) { try { localStorage.setItem(key, value); } catch { /* Storage can be disabled. */ } },
 };
+const incoming = /^#sync=([a-f0-9]{64})$/.exec(location.hash)?.[1];
+if (incoming) history.replaceState(null, '', location.pathname + location.search + '#lijst');
+const stored = storage.read(storageKey);
+const token = incoming || (validProfile.test(stored ?? '') ? stored :
+  Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join(''));
+storage.write(storageKey, token);
+const listKey = 'gta-guide/list/' + token;
+const queueKey = 'gta-guide/queue/' + token;
 
-let token = storage.read();
+function readArray(key) {
+  try {
+    const value = JSON.parse(storage.read(key));
+    return Array.isArray(value) ? value : [];
+  } catch {
+    return [];
+  }
+}
+
 let guide;
 let entries = new Map();
-let list = new Map();
+let list = new Map(readArray(listKey).map(item => [item.id, item]));
+let queue = readArray(queueKey);
 let filter = 'open';
-let busy = false;
-let checking = false;
 let syncing = false;
-let listVersion = 0;
 let toastTimer;
 let lastSection = 'lijst';
-let syncState = 'synced';
+let syncState = 'local';
 
 function el(tag, className, ...children) {
   const node = document.createElement(tag);
@@ -123,33 +142,6 @@ async function api(path, options = {}, credential = token) {
   return response.json();
 }
 
-function setLoginError(message = '') {
-  ui['login-error'].textContent = message;
-  ui['login-error'].hidden = !message;
-  ui['access-code'].setAttribute('aria-invalid', String(Boolean(message)));
-}
-
-function showGate(message = '', focus = true) {
-  ui.gate.hidden = false;
-  ui.app.hidden = true;
-  ui.screen.replaceChildren();
-  ui.toast.hidden = true;
-  guide = undefined;
-  entries = new Map();
-  list = new Map();
-  openTips.clear();
-  openSources.clear();
-  syncState = 'synced';
-  setLoginError(message);
-  document.title = 'Grand Theft Auto VI gids';
-  if (focus) ui['access-code'].focus();
-}
-
-function setLoginBusy(pending) {
-  ui['login-submit'].disabled = pending;
-  ui['login-submit'].textContent = pending ? 'Gids openen…' : 'Open mijn gids';
-}
-
 function toast(message) {
   clearTimeout(toastTimer);
   ui.toast.hidden = false;
@@ -160,9 +152,8 @@ function toast(message) {
 const syncLabels = {
   synced: ['check', 'Gesynchroniseerd'],
   pending: ['sync', 'Opslaan…'],
-  error: ['warning', 'Synchronisatie verstoord'],
+  local: ['clock', 'Lokaal bewaard'],
 };
-
 function setSyncState(state) {
   syncState = state;
   const [symbol, label] = syncLabels[state];
@@ -185,103 +176,76 @@ function navItem(item, active) {
 }
 
 function renderNav(active) {
-  if (ui.navigation.dataset.active === active && ui.navigation.childElementCount) return;
+  if (ui.navigation.dataset.active === active && ui.navigation.childElementCount) {
+    const mobile = ui.navigation.querySelector('details');
+    if (mobile) mobile.open = false;
+    return;
+  }
   ui.navigation.dataset.active = active;
-  ui.navigation.replaceChildren(...nav.map(item => navItem(item, item.id === active)));
+  const links = nav.map(item => navItem(item, item.id === active));
+  const overflow = nav.slice(3);
+  const summary = el('summary', 'nav-link', icon('more'), el('span', '', 'Meer'));
+  if (overflow.some(item => item.id === active)) summary.classList.add('nav-active');
+  const menu = el('details', 'mobile-menu', summary, el('div', 'mobile-nav-links',
+    ...overflow.map(item => navItem(item, item.id === active))));
+  links.slice(3).forEach(node => node.classList.add('wide-only'));
+  ui.navigation.replaceChildren(...links, menu);
+}
+
+function storeList() {
+  storage.write(listKey, JSON.stringify([...list.values()]));
 }
 
 function syncList(items) {
-  const before = JSON.stringify([...list.values()]);
-  list = new Map(items.map(item => [item.id, item]));
-  return before !== JSON.stringify(items);
-}
-
-async function unlock(credential) {
-  const [catalog, checklist] = await Promise.all([
-    api('/guide', {}, credential),
-    api('/list', {}, credential),
-  ]);
-  if (token !== credential) return;
-  guide = catalog;
-  entries = new Map(catalog.entries.map(entry => [entry.id, entry]));
-  syncList(checklist.items);
-  ui.gate.hidden = true;
-  ui.app.hidden = false;
-  setSyncState('synced');
-  renderPage(true);
-}
-
-function signOut(message, { revoke = false } = {}) {
-  if (revoke && token) api('/session', { method: 'DELETE' }).catch(() => {});
-  token = null;
-  storage.write(null);
-  ui['login-form'].reset();
-  ui['access-code'].type = 'password';
-  ui['show-code'].replaceChildren(icon('eye'));
-  ui['show-code'].setAttribute('aria-label', 'Wachtwoord tonen');
-  ui['show-code'].setAttribute('aria-pressed', 'false');
-  showGate(message);
+  const changed = JSON.stringify([...list.values()]) !== JSON.stringify(items);
+  if (changed) {
+    list = new Map(items.map(item => [item.id, item]));
+    storeList();
+  }
+  return changed;
 }
 
 async function refreshList() {
-  if (!token || !guide || busy || checking || syncing || document.hidden) return;
-  const current = token;
-  const version = listVersion;
+  if (syncing || !guide || document.hidden) return;
   syncing = true;
+  if (queue.length) setSyncState('pending');
   try {
-    const payload = await api('/list', {}, current);
-    if (current !== token || version !== listVersion) return;
-    const changed = syncList(payload.items);
-    if (syncState !== 'synced') setSyncState('synced');
-    if (changed) updateListView();
-  } catch (error) {
-    if (current !== token || version !== listVersion) return;
-    if (error.status === 401) signOut('Je sessie is verlopen. Open de gids opnieuw met je wachtwoord.');
-    else if (syncState !== 'error') setSyncState('error');
+    let result;
+    while (queue.length) {
+      const { id, action, completed } = queue[0];
+      try {
+        result = await api('/list/' + id, { method: 'PUT', body: { action, completed } });
+      } catch (error) {
+        if (error.status !== 409 && error.status !== 404) throw error;
+        result = undefined;
+      }
+      queue.shift();
+      storage.write(queueKey, JSON.stringify(queue));
+    }
+    result ??= await api('/list');
+    if (!queue.length && syncList(result.items)) updateListView();
+    setSyncState(queue.length ? 'pending' : 'synced');
+  } catch {
+    setSyncState('local');
   } finally {
     syncing = false;
+    if (queue.length && syncState === 'pending') refreshList();
   }
 }
 
-async function changeList(id, action, completed = false) {
-  if (busy) return;
-  const current = token;
-  const focusedAction = document.activeElement?.dataset.listAction;
-  listVersion++;
-  busy = true;
-  setSyncState('pending');
-  setMutationControls(true);
-  let notification;
-  try {
-    const { items } = await api('/list/' + id, {
-      method: 'PUT', body: { action, completed },
-    }, current);
-    if (current !== token) return;
-    syncList(items);
-    setSyncState('synced');
-    if (action === 'add') notification = 'Toegevoegd aan je lijst';
-    if (action === 'remove') notification = 'Van je lijst verwijderd';
-  } catch (error) {
-    if (current !== token) return;
-    if (error.status === 401) signOut('Je sessie is verlopen. Open de gids opnieuw met je wachtwoord.');
-    else {
-      setSyncState('error');
-      notification = error.status === 409
-        ? 'Je lijst is op een ander apparaat gewijzigd.'
-        : 'Wijziging niet opgeslagen. Probeer het opnieuw.';
-    }
-  } finally {
-    busy = false;
-    if (current === token && guide) {
-      updateListView(focusedAction);
-      if (notification) toast(notification);
-      if (syncState === 'error') refreshList();
-    }
-  }
-}
-
-function setMutationControls(disabled) {
-  for (const control of ui.screen.querySelectorAll('[data-list-action]')) control.disabled = disabled;
+function changeList(id, action, completed = false) {
+  const entry = entries.get(id);
+  if (action === 'add') list.set(id, list.get(id) ?? { id, completed: false });
+  if (action === 'remove') list.delete(id);
+  if (action === 'complete') list.set(id, { id, completed });
+  storeList();
+  queue.push({ id, action, completed });
+  storage.write(queueKey, JSON.stringify(queue));
+  updateListView(document.activeElement?.dataset.listAction);
+  const pin = pinnable.has(entry?.category);
+  if (action === 'add') toast(pin ? 'Vastgepind op de homepage' : 'Toegevoegd aan je lijst');
+  if (action === 'remove') toast(pin ? 'Pin verwijderd' : 'Van je lijst verwijderd');
+  refreshList();
 }
 
 function typeIcon(entry) {
@@ -294,15 +258,16 @@ function metaLine(symbol, text) {
 
 function addButton(entry, compact = false) {
   const saved = list.has(entry.id);
-  const normalLabel = saved ? 'Van mijn lijst verwijderen' : 'Zet op mijn lijst';
-  const accessibleLabel = (saved ? 'Verwijder ' : 'Bewaar ') + entry.title;
-  const node = compact
-    ? iconButton(saved ? 'check' : 'plus', accessibleLabel)
-    : button('button button-secondary' + (saved ? ' button-saved' : ''), icon(saved ? 'check' : 'plus'), saved ? 'Op mijn lijst' : normalLabel);
+  const pin = pinnable.has(entry.category);
+  const verb = saved ? (pin ? 'Pin verwijderen' : 'Van mijn lijst verwijderen')
+    : (pin ? 'Pin op de homepage' : 'Zet op mijn lijst');
+  const symbol = saved ? 'check' : pin ? 'bookmark' : 'plus';
+  const node = compact ? iconButton(symbol, verb + ' · ' + entry.title)
+    : button('button button-secondary' + (saved ? ' button-saved' : ''), icon(symbol),
+      saved ? (pin ? 'Vastgepind' : 'Op mijn lijst') : verb);
   node.dataset.listAction = entry.id + ':add';
-  node.disabled = busy;
+  node.setAttribute('aria-label', compact ? verb + ' · ' + entry.title : verb);
   node.setAttribute('aria-pressed', String(saved));
-  if (!compact) node.setAttribute('aria-label', normalLabel);
   node.addEventListener('click', () => changeList(entry.id, saved ? 'remove' : 'add'));
   return node;
 }
@@ -319,13 +284,49 @@ function activityList(activities, extended = false) {
   return el('ul', 'row-list', ...activities.map(entry => activityRow(entry, extended)));
 }
 
+function outfitImage(entry) {
+  const image = el('img', 'outfit-image');
+  image.src = entry.image;
+  image.alt = entry.imageAlt;
+  image.loading = 'lazy';
+  image.decoding = 'async';
+  image.referrerPolicy = 'no-referrer';
+  return image;
+}
+
+function categoryGroups(items, category) {
+  if (!['tips', 'wapens', 'kleding'].includes(category)) return activityList(items, true);
+  const groups = Map.groupBy(items, item => item.group);
+  const result = el('div', 'category-groups');
+  for (const [name, group] of groups) {
+    const list = category === 'kleding'
+      ? el('ul', 'outfit-grid', ...group.map(entry => el('li', 'outfit-card',
+          link(entryHref(entry), 'outfit-photo-link', outfitImage(entry)),
+          el('div', 'outfit-card-caption',
+            link(entryHref(entry), 'row-main', el('span', 'row-title', entry.title), metaLine('pin', entry.place)),
+            addButton(entry, true)))))
+      : activityList(group, true);
+    result.append(el('section', 'category-group', el('h2', '', name), list));
+  }
+  return result;
+}
+
+function taskItems() {
+  return [...list.values()].filter(item => !pinnable.has(entries.get(item.id)?.category));
+}
+
+function pinnedView() {
+  const pinned = [...list.keys()].map(id => entries.get(id)).filter(entry => pinnable.has(entry?.category));
+  return pinned.length ? el('section', 'recommendations',
+    el('div', 'section-header', el('h2', '', 'Vastgepind')), activityList(pinned)) : '';
+}
+
 function checklistRow(item) {
   const entry = entries.get(item.id);
   const title = entry?.title || 'Activiteit uit een eerdere editie';
   const checkbox = document.createElement('input');
   checkbox.type = 'checkbox';
   checkbox.checked = item.completed;
-  checkbox.disabled = busy;
   checkbox.dataset.listAction = item.id + ':check';
   checkbox.setAttribute('aria-label', title + ' afvinken');
   checkbox.addEventListener('change', () => changeList(item.id, 'complete', checkbox.checked));
@@ -336,14 +337,13 @@ function checklistRow(item) {
     : el('div', rowClass, titleElement);
   const remove = iconButton('close', 'Verwijder ' + title, 'remove-button');
   remove.dataset.listAction = item.id + ':remove';
-  remove.disabled = busy;
   remove.addEventListener('click', () => changeList(item.id, 'remove'));
   return el('li', 'check-row', el('label', 'check-control', checkbox), info, remove);
 }
 
 function checklist() {
-  const completed = [...list.values()].filter(item => item.completed);
-  const outstanding = [...list.values()].filter(item => !item.completed);
+  const completed = taskItems().filter(item => item.completed);
+  const outstanding = taskItems().filter(item => !item.completed);
   const filters = el('div', 'filters');
   filters.setAttribute('role', 'group');
   filters.setAttribute('aria-label', 'Toon taken');
@@ -369,7 +369,7 @@ function checklist() {
         el('h3', '', filter === 'completed' ? 'Nog niets afgevinkt' : 'Wat wil je als eerste doen?'),
         el('p', '', filter === 'completed'
           ? 'Afgeronde activiteiten verschijnen hier zodra je ze afvinkt.'
-          : list.size ? 'Je hebt alles op je lijst afgevinkt.' : 'Bewaar een activiteit uit de gids met het plusteken.'),
+          : taskItems().length ? 'Je hebt alles op je lijst afgevinkt.' : 'Bewaar een activiteit uit de gids met het plusteken.'),
         filter === 'open' ? link('#must-do', 'button button-secondary button-small', 'Bekijk Must do') : '',
       );
   return el('div', '', filters, el('div', 'list-area', rows));
@@ -378,10 +378,11 @@ function checklist() {
 function updateProgress() {
   const progress = document.getElementById('progress');
   if (!progress) return;
-  const complete = [...list.values()].filter(item => item.completed).length;
-  progress.max = Math.max(1, list.size);
+  const tasks = taskItems();
+  const complete = tasks.filter(item => item.completed).length;
+  progress.max = Math.max(1, tasks.length);
   progress.value = complete;
-  const label = complete + ' van ' + list.size + ' afgevinkt';
+  const label = complete + ' van ' + tasks.length + ' afgevinkt';
   progress.setAttribute('aria-label', label);
   document.getElementById('progress-value').textContent = label;
 }
@@ -397,7 +398,8 @@ function homeView() {
   listMount.id = 'checklist-mount';
   const recMount = el('div', '', activityList(featuredEntries().slice(0, 4)));
   recMount.id = 'recommendations-mount';
-  return el('div', 'home', hero, el('div', 'home-grid',
+  const pins = Object.assign(el('div', 'pins-mount', pinnedView()), { id: 'pins-mount' });
+  return el('div', 'home', hero, pins, el('div', 'home-grid',
     el('section', 'checklist-panel', el('div', 'section-header', el('h2', '', 'Afvinklijst')), listMount),
     el('section', 'recommendations', el('div', 'section-header', el('h2', '', 'Must do'),
       link('#must-do', '', 'Alles bekijken')), recMount)));
@@ -410,7 +412,7 @@ function featuredEntries() {
 function catalogView(category) {
   const { id, label, intro } = categories[category];
   const items = id === 'must-do' ? featuredEntries() : guide.entries.filter(entry => entry.category === id);
-  const mount = el('div', '', activityList(items, true));
+  const mount = el('div', '', categoryGroups(items, id));
   mount.id = 'catalog-mount';
   return el('section', 'catalog', el('div', 'catalog-heading', el('h1', '', label), el('p', '', intro)), mount);
 }
@@ -452,7 +454,7 @@ function externalSource(source) {
 
 function detailView(entry) {
   const previous = categories[lastSection] || categories[entry.category];
-  const locationInfo = [infoLine('pin', 'Exacte startplek', entry.where)];
+  const locationInfo = [infoLine('pin', entry.category === 'kleding' ? 'Waar te krijgen' : 'Exacte startplek', entry.where)];
   if (entry.mapCue) locationInfo.push(infoLine('compass', 'Zo vind je de plek', entry.mapCue));
   locationInfo.push(infoLine('key', 'Vereisten', entry.requires));
   if (entry.priority) locationInfo.push(infoLine('clock', 'Goed om te weten', entry.priority));
@@ -462,9 +464,16 @@ function detailView(entry) {
     link('#' + previous.id, 'back-link', icon('back'), previous.label),
     el('div', 'detail-head', el('h1', 'detail-title', entry.title),
       el('p', 'detail-intro', entry.summary), actions),
+    entry.image ? el('figure', 'outfit-detail', outfitImage(entry),
+      el('figcaption', '', 'In-game screenshot · GamesRadar+ / Rockstar Games')) : '',
     el('dl', 'detail-info', ...locationInfo),
-    el('section', 'detail-body', el('h2', '', 'Zo begin je'),
+    el('section', 'detail-body', el('h2', '', entry.category === 'kleding' ? 'Combineer deze stukken' : 'Zo begin je'),
       el('ol', 'steps', ...entry.steps.map(step => el('li', '', step)))),
+    entry.setup ? el('section', 'detail-body', el('h2', '', entry.setupTitle || 'Setup en attachments'),
+      el('ul', 'steps', ...entry.setup.map(step => el('li', '', step)))) : '',
+    entry.route ? el('section', 'detail-body', el('h2', '', entry.routeTitle || 'Alle locaties'),
+      el('dl', 'route-list', ...entry.route.map(([name, where]) =>
+        el('div', '', el('dt', '', name), el('dd', '', where))))) : '',
     el('div', 'disclosures',
       disclosure('Toon tips', 'eye', openTips, entry.id, entry.tips.map(tip => el('p', '', tip)), true),
       disclosure('Bronnen bekijken', 'book', openSources, entry.id, [
@@ -504,6 +513,7 @@ function updateListView(previousAction, nextFilter) {
   const route = readRoute();
   if (route.section === 'lijst') {
     document.getElementById('checklist-mount')?.replaceChildren(checklist());
+    document.getElementById('pins-mount')?.replaceChildren(pinnedView());
     document.getElementById('recommendations-mount')?.replaceChildren(activityList(featuredEntries().slice(0, 4)));
     updateProgress();
   } else if (route.detail) {
@@ -512,7 +522,7 @@ function updateListView(previousAction, nextFilter) {
   } else {
     const items = route.section === 'must-do' ? featuredEntries()
       : guide.entries.filter(entry => entry.category === route.section);
-    document.getElementById('catalog-mount')?.replaceChildren(activityList(items, true));
+    document.getElementById('catalog-mount')?.replaceChildren(categoryGroups(items, route.section));
   }
   const filterToFocus = nextFilter || focusFilter;
   if (filterToFocus) ui.screen.querySelector('[data-filter="' + filterToFocus + '"]')?.focus({ preventScroll: true });
@@ -523,42 +533,15 @@ function updateListView(previousAction, nextFilter) {
   }
 }
 
-ui['show-code'].append(icon('eye'));
-ui['show-code'].setAttribute('aria-pressed', 'false');
-ui.logout.append(icon('signOut'));
-ui.logout.addEventListener('click', () => signOut('', { revoke: true }));
-ui['show-code'].addEventListener('click', () => {
-  const reveal = ui['access-code'].type === 'password';
-  ui['access-code'].type = reveal ? 'text' : 'password';
-  ui['show-code'].replaceChildren(icon(reveal ? 'eyeOff' : 'eye'));
-  ui['show-code'].setAttribute('aria-label', reveal ? 'Wachtwoord verbergen' : 'Wachtwoord tonen');
-  ui['show-code'].setAttribute('aria-pressed', String(reveal));
-});
-ui['access-code'].addEventListener('input', () => setLoginError());
-
-ui['login-form'].addEventListener('submit', async event => {
-  event.preventDefault();
-  if (checking) return;
-  checking = true;
-  setLoginBusy(true);
-  setLoginError();
+ui['sync-link'].append(icon('link'));
+ui['sync-link'].addEventListener('click', async () => {
+  const url = new URL(location.href);
+  url.hash = 'sync=' + token;
   try {
-    const { token: credential } = await api('/session', { method: 'POST', body: { password: ui['access-code'].value } }, null);
-    token = credential;
-    await unlock(token);
-    storage.write(token);
-    ui['login-form'].reset();
-  } catch (error) {
-    token = null;
-    storage.write(null);
-    setLoginError(error.status === 401
-      ? 'Dit wachtwoord klopt niet. Controleer het wachtwoord en probeer het opnieuw.'
-      : error.status === 429
-        ? 'Te veel pogingen. Probeer het over een kwartier opnieuw.'
-        : 'De gids is tijdelijk niet bereikbaar. Probeer het zo opnieuw.');
-  } finally {
-    setLoginBusy(false);
-    checking = false;
+    await navigator.clipboard.writeText(url.href);
+    toast('Privélink gekopieerd. Open deze op je andere apparaat.');
+  } catch {
+    window.prompt('Kopieer deze privélink voor je andere apparaat.', url.href);
   }
 });
 
@@ -567,23 +550,29 @@ window.addEventListener('focus', refreshList);
 document.addEventListener('visibilitychange', refreshList);
 window.addEventListener('online', refreshList);
 window.addEventListener('storage', event => {
-  if (event.key === storageKey && !event.newValue && token) signOut();
-});
-document.querySelector('.skip-link').addEventListener('click', event => {
-  if (!guide) return;
-  event.preventDefault();
-  ui.screen.focus();
+  if (event.key === listKey && guide) {
+    list = new Map(readArray(listKey).map(item => [item.id, item]));
+    updateListView();
+  }
 });
 setInterval(refreshList, 15000);
 
-if (token) {
-  checking = true;
-  setLoginBusy(true);
-  unlock(token).catch(error => {
-    if (error.status === 401) signOut('Je sessie is verlopen. Open de gids opnieuw met je wachtwoord.');
-    else showGate('De gids is tijdelijk niet bereikbaar. Probeer het zo opnieuw.', false);
-  }).finally(() => {
-    checking = false;
-    setLoginBusy(false);
+setSyncState('local');
+ui.screen.append(el('p', 'loading-message', 'Gids laden…'));
+fetch(new URL('./catalog.json?v=3', import.meta.url))
+  .then(response => {
+    if (!response.ok) throw new Error('Catalogus niet bereikbaar');
+    return response.json();
+  })
+  .then(catalog => {
+    guide = catalog;
+    entries = new Map(catalog.entries.map(entry => [entry.id, entry]));
+    renderPage();
+    if (incoming) toast('Privélijst gekoppeld');
+    refreshList();
+  })
+  .catch(() => {
+    const retry = button('button button-secondary', 'Opnieuw laden');
+    retry.addEventListener('click', () => location.reload());
+    ui.screen.replaceChildren(el('section', 'empty-state', el('h1', '', 'De gids laadt niet'), retry));
   });
-}

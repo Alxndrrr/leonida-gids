@@ -67,26 +67,8 @@ svg { width: 1.25rem; height: 1.25rem; flex: 0 0 auto; }
 
 .wordmark { display: inline-flex; align-items: center; gap: .65rem; min-width: 0; max-width: 100%; font: 800 1.65rem/.95 'Barlow Condensed', sans-serif; letter-spacing: -.02em; text-decoration: none; }
 .wordmark-secondary { color: var(--orange); }
-.brand-icon { width: 2rem; height: 2rem; background: url('icon.svg') center / contain; flex: 0 0 auto; }
+.brand-icon { width: 2.75rem; height: 2.75rem; object-fit: contain; flex: 0 0 auto; }
 
-.gate { position: relative; display: grid; min-height: 100vh; min-height: 100svh; isolation: isolate; background: var(--midnight); }
-.gate-content { display: flex; flex-direction: column; justify-content: space-between; gap: 3.5rem; width: 100%; max-width: 38rem; min-height: 100%; margin-inline: auto; padding: max(1.35rem, env(safe-area-inset-top)) max(1.35rem, env(safe-area-inset-right)) max(1.35rem, env(safe-area-inset-bottom)) max(1.35rem, env(safe-area-inset-left)); }
-.gate-content .wordmark { z-index: 1; }
-.gate-main { padding-top: 8rem; }
-.gate-main h1 { font-size: 3.625rem; }
-.gate-main > p:first-of-type { color: var(--muted); max-width: 34ch; margin: .9rem 0 1.7rem; }
-.gate-art { position: absolute; z-index: -1; inset: 0 0 auto; height: 22rem; background: linear-gradient(0deg, var(--midnight) 3%, #18182d26 70%), url('rockstar-vice-city-harbour.jpg') 65% 42% / cover; }
-.gate-credit, .gate-note { color: var(--dim); font-size: .84rem; }
-.gate-note { margin-top: 1rem; }
-#login-form { display: grid; gap: .55rem; max-width: 26rem; }
-#login-form label { font-weight: 650; font-size: .9rem; }
-#login-form .button-primary { width: 100%; margin-top: .45rem; }
-.code-field { display: flex; align-items: center; position: relative; background: var(--abyss); border: 1px solid var(--line); border-radius: .75rem; }
-.code-field:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
-.code-field input { min-width: 0; width: 100%; height: 3.25rem; border: 0; border-radius: .75rem; background: transparent; padding: .75rem 3.25rem .75rem .9rem; color: var(--text); caret-color: var(--orange); outline: none; }
-.code-field input:focus-visible { outline: none; }
-.show-code { position: absolute; right: .22rem; }
-.form-error { color: var(--blush); font-size: .88rem; }
 
 .button, .icon-button { display: inline-flex; align-items: center; justify-content: center; gap: .55rem; min-height: 2.75rem; padding: .6rem .92rem; border: 1px solid transparent; border-radius: .7rem; font-weight: 650; line-height: 1.25; text-decoration: none; transition: background-color 160ms var(--ease), color 160ms var(--ease), border-color 160ms var(--ease); }
 .button-primary { min-height: 3.1rem; background: var(--orange); color: var(--abyss); }
@@ -108,10 +90,10 @@ svg { width: 1.25rem; height: 1.25rem; flex: 0 0 auto; }
 .sync-status.sync-pending svg { color: var(--violet); }
 .sync-status.sync-pending .sync-label { color: var(--violet); }
 
-.navigation { position: fixed; z-index: 4; inset: auto 0 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid var(--line); background: var(--abyss); padding: .28rem max(.15rem, env(safe-area-inset-right)) max(.3rem, env(safe-area-inset-bottom)) max(.15rem, env(safe-area-inset-left)); }
+.navigation { position: fixed; z-index: 4; inset: auto 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line); background: var(--abyss); padding: .28rem max(.15rem, env(safe-area-inset-right)) max(.3rem, env(safe-area-inset-bottom)) max(.15rem, env(safe-area-inset-left)); }
 .nav-link { min-width: 0; display: flex; flex-direction: column; gap: .18rem; align-items: center; justify-content: center; min-height: 3.3rem; padding: .28rem .1rem; color: var(--muted); font-size: .7rem; font-weight: 550; text-decoration: none; white-space: nowrap; border: 1px solid transparent; border-radius: .7rem; }
 .nav-link:hover { color: var(--text); }
-.nav-link[aria-current] { color: var(--orange-light); background: #2b2334; font-weight: 650; }
+.nav-link:is([aria-current], .nav-active) { color: var(--orange-light); background: #2b2334; font-weight: 650; }
 .nav-link svg { width: 1.25rem; height: 1.25rem; }
 .main { max-width: var(--page); margin-inline: auto; padding: 1rem 1rem 0; min-height: 65vh; }
 .main:focus { outline: none; }
@@ -230,9 +212,9 @@ progress::-moz-progress-bar { background: linear-gradient(90deg, var(--pink), va
   h2 { font-size: 2.25rem; }
   .header-inner { min-height: 4.6rem; padding-inline: 1.75rem; }
   .header-tools { gap: .75rem; }
-  .navigation { position: static; display: flex; gap: .42rem; max-width: var(--page); margin-inline: auto; padding: .6rem 1.75rem .2rem; border: 0; background: transparent; }
+  .navigation { position: static; display: flex; flex-wrap: wrap; gap: .42rem; max-width: var(--page); margin-inline: auto; padding: .6rem 1.75rem .2rem; border: 0; background: transparent; }
   .nav-link { flex-direction: row; gap: .48rem; padding: .45rem .85rem; font-size: .875rem; min-height: 2.75rem; }
-  .nav-link[aria-current] { border-color: #654352; }
+  .nav-link:is([aria-current], .nav-active) { border-color: #654352; }
   .nav-link svg { width: 1.04rem; height: 1.04rem; }
   .main { padding: 1rem 1.75rem 0; }
   .hero { min-height: 18.5rem; padding: 1.75rem 2.35rem; }
@@ -247,12 +229,44 @@ progress::-moz-progress-bar { background: linear-gradient(90deg, var(--pink), va
   .footer { padding: 1rem 1.75rem 1.75rem; }
 }
 @media (min-width: 860px) {
-  .gate { grid-template-columns: minmax(25rem, 45%) minmax(0, 1fr); }
-  .gate-content { padding: 2rem max(2.25rem, 6vw); max-width: none; }
-  .gate-main { padding-top: 0; }
-  .gate-main h1 { font-size: 5rem; }
-  .gate-art { position: relative; inset: auto; grid-column: 2; grid-row: 1; height: auto; background: linear-gradient(90deg, #18182d55, transparent 45%), url('rockstar-vice-city-harbour.jpg') 70% center / cover; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+.loading-message { color: var(--muted); padding: 1rem 0; }
+.navigation .wide-only { display: none; }
+.mobile-menu summary { list-style: none; cursor: pointer; }
+.mobile-menu summary::-webkit-details-marker { display: none; }
+.mobile-nav-links {
+  position: absolute;
+  right: .5rem;
+  bottom: calc(100% + .45rem);
+  min-width: 12rem;
+  padding: .45rem;
+  background: var(--midnight);
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+}
+.mobile-nav-links .nav-link { flex-direction: row; justify-content: flex-start; gap: .7rem; padding: .55rem .65rem; font-size: .875rem; }
+.mobile-menu { min-width: 0; }
+.pins-mount:not(:empty) { margin-top: 1.65rem; }
+.category-groups { display: grid; gap: 1.5rem; }
+.category-group > h2 { margin-bottom: .65rem; }
+.outfit-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: .85rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.outfit-card { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--midnight); }
+.outfit-photo-link { display: block; background: var(--twilight); }
+.outfit-image { display: block; width: 100%; height: auto; }
+.outfit-card .outfit-image { aspect-ratio: 3 / 2; object-fit: cover; object-position: center 35%; }
+.outfit-card-caption { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .35rem; padding: .62rem .65rem; }
+.outfit-detail { max-width: 44rem; margin: 1rem 0; }
+.outfit-detail img { border-radius: var(--radius); }
+.outfit-detail figcaption { margin-top: .4rem; font-size: .8rem; color: var(--muted); }
+.route-list { margin: 0; padding: 0; max-width: 65ch; border-top: 1px solid var(--line); }
+.route-list > div { padding: .62rem .1rem; border-bottom: 1px solid var(--line); }
+.route-list dt { font-weight: 650; }
+.route-list dd { margin: .17rem 0 0; color: var(--muted); }
+@media (min-width: 700px) {
+  .navigation .wide-only { display: inline-flex; }
+  .navigation .mobile-menu { display: none; }
 }

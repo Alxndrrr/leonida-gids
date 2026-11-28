@@ -6,49 +6,25 @@
   <meta name="theme-color" content="#111222">
   <meta name="robots" content="noindex, nofollow">
   <meta name="description" content="Je persoonlijke speelgids voor GTA VI.">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://leonida-gids-api.alex-263.workers.dev; base-uri 'none'; form-action 'self'; object-src 'none'">
-  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://cdn.mos.cms.futurecdn.net; font-src 'self'; connect-src 'self' https://leonida-gids-api.alex-263.workers.dev; base-uri 'none'; form-action 'self'; object-src 'none'">
+  <link rel="icon" href="assets/rockstar-gta-vi-logo.png" type="image/png">
   <link rel="preload" href="assets/barlow-condensed-800.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="assets/styles.css?v=2">
-  <script type="module" src="assets/app.js?v=2"></script>
+  <link rel="stylesheet" href="assets/styles.css?v=3">
+  <script type="module" src="assets/app.js?v=3"></script>
   <title>Grand Theft Auto VI gids</title>
 </head>
 <body>
-  <a class="skip-link" href="#main-content">Naar inhoud</a>
-  <section class="gate" id="gate" aria-labelledby="gate-title">
-    <div class="gate-content">
-      <div class="wordmark" aria-label="Grand Theft Auto VI gids">
-        <span class="brand-icon" aria-hidden="true"></span>
-        <span class="wordmark-name">Grand Theft Auto VI <span class="wordmark-secondary">gids</span></span>
-      </div>
-      <main class="gate-main" id="main-content">
-        <h1 id="gate-title">Je speelgids.</h1>
-        <p>Open je privégids en pak je afvinklijst er weer bij.</p>
-        <form id="login-form">
-          <label for="access-code">Wachtwoord</label>
-          <div class="code-field">
-            <input id="access-code" name="access-code" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" maxlength="255" required>
-            <button class="icon-button show-code" type="button" id="show-code" aria-label="Wachtwoord tonen"></button>
-          </div>
-          <p class="form-error" id="login-error" role="alert" hidden></p>
-          <button class="button button-primary" id="login-submit" type="submit">Open mijn gids</button>
-        </form>
-        <p class="gate-note">Gebruik hetzelfde wachtwoord op je andere apparaten.</p>
-      </main>
-      <p class="gate-credit">Onafhankelijke gids voor GTA VI · Beeld © Rockstar Games</p>
-    </div>
-    <div class="gate-art" aria-hidden="true"></div>
-  </section>
-  <div class="app" id="app" hidden>
+  <a class="skip-link" href="#screen">Naar inhoud</a>
+  <div class="app" id="app">
     <header class="header">
       <div class="header-inner">
         <a class="wordmark" href="#lijst" aria-label="Grand Theft Auto VI gids, mijn lijst">
-          <span class="brand-icon" aria-hidden="true"></span>
+          <img class="brand-icon" src="assets/rockstar-gta-vi-logo.png" alt="" width="44" height="44">
           <span class="wordmark-name">Grand Theft Auto VI <span class="wordmark-secondary">gids</span></span>
         </a>
         <div class="header-tools">
           <span class="sync-status" id="sync-status" role="status"></span>
-          <button class="icon-button" type="button" id="logout" aria-label="Uitloggen" title="Uitloggen"></button>
+          <button class="icon-button" type="button" id="sync-link" aria-label="Synchronisatielink kopiëren" title="Synchronisatielink kopiëren"></button>
         </div>
       </div>
     </header>
