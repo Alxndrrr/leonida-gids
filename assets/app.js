@@ -8,7 +8,6 @@ const icons = {
   sparkles: 'M12 2.8 14.2 9l6.3 2.5-6.3 2.4L12 20l-2.5-6.1L3 11.5 9.5 9 12 2.8ZM20 2v5m-2.5-2.5h5M5 17v5m-2.5-2.5h5',
   compass: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Zm4-14-2.3 5.7L8 16l2.3-5.7L16 8Z',
   pin: 'M20 10c0 5-8 11-8 11s-8-6-8-11a8 8 0 1 1 16 0ZM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
-  bookmark: 'M6 5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4-6 4V5Z',
   plus: 'M12 5v14M5 12h14',
   eye: 'M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Zm10 3a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
   eyeOff: 'M3 3l18 18M10 6a11 11 0 0 1 2-.5c6.5 0 10 6.5 10 6.5a16 16 0 0 1-3 3.5m-3 2.1a10 10 0 0 1-4 1C5.5 18.6 2 12 2 12a15 15 0 0 1 4-4.5',
@@ -37,7 +36,7 @@ const nav = [
   { id: 'easter-eggs', label: 'Easter eggs', icon: 'sparkles', intro: 'Verborgen vondsten en verwijzingen om onderweg te ontdekken.' },
   { id: 'activiteiten', label: 'Activiteiten', icon: 'compass', intro: 'Korte uitstapjes voor vrije verkenning in Leonida.' },
   { id: 'tips', label: 'Tips & tricks', icon: 'book', intro: 'Snelle vondsten, slimme routes en handige boosts. Pin wat je wilt terugvinden op de homepage.' },
-  { id: 'wapens', label: 'Wapens', icon: 'target', intro: 'Geselecteerde in-game wapens met vindplaats en aanbevolen uitrusting.' },
+  { id: 'wapens', label: 'Wapens', icon: 'target', intro: 'Mijn keuzes voor hoofdstuk 3, met aanbevolen upgrades voor winkelwapens en de vaste uitrusting van unieke vondsten.' },
   { id: 'kleding', label: 'Kleding', icon: 'shirt', intro: 'Outfits voor Jason en Lucia, met screenshots en de winkels waar je de stukken vindt.' },
   { id: 'websites', label: 'Handige websites', icon: 'link' },
 ];
@@ -342,7 +341,7 @@ function addButton(entry, compact = false) {
   const pin = pinnable.has(entry.category);
   const verb = saved ? (pin ? 'Pin verwijderen' : 'Van mijn lijst verwijderen')
     : (pin ? 'Pin op de homepage' : 'Zet op mijn lijst');
-  const symbol = saved ? 'check' : pin ? 'bookmark' : 'plus';
+  const symbol = saved ? 'check' : 'plus';
   const node = compact ? iconButton(symbol, verb + ' · ' + entry.title)
     : button('button button-secondary' + (saved ? ' button-saved' : ''), icon(symbol),
       saved ? (pin ? 'Vastgepind' : 'Op mijn lijst') : verb);
@@ -354,8 +353,9 @@ function addButton(entry, compact = false) {
 }
 
 function activityRow(entry, extended = false) {
-  const summary = link(entryHref(entry), 'row-main',
-    el('span', 'row-title', entry.title), metaLine('pin', entry.place));
+  const summary = link(entryHref(entry), 'row-main', el('span', 'row-title', entry.title));
+  if (entry.weaponType) summary.append(metaLine('target', entry.weaponType));
+  summary.append(metaLine('pin', entry.place));
   if (entry.priority) summary.append(el('span', 'row-meta priority', entry.priority));
   if (extended) summary.append(el('span', 'activity-summary', entry.summary));
   return el('li', 'activity-row', typeIcon(entry), summary, addButton(entry, true));
@@ -376,10 +376,14 @@ function outfitImage(entry) {
 }
 
 function categoryGroups(items, category) {
-  if (!['tips', 'wapens', 'kleding'].includes(category)) return activityList(items, true);
-  const groups = Map.groupBy(items, item => item.group);
+  if (!['tips', 'wapens', 'kleding', 'sidequests'].includes(category)) return activityList(items, true);
+  const groups = category === 'sidequests'
+    ? [['Begin hier', items.filter(item => !item.prerequisites?.length)],
+      ['Vervolgopdrachten', items.filter(item => item.prerequisites?.length)]]
+    : Map.groupBy(items, item => item.group);
   const result = el('div', 'category-groups');
   for (const [name, group] of groups) {
+    if (!group.length) continue;
     const list = category === 'kleding'
       ? el('ul', 'outfit-grid', ...group.map(entry => el('li', 'outfit-card',
           link(entryHref(entry), 'outfit-photo-link', outfitImage(entry)),
@@ -446,7 +450,7 @@ function checklist() {
   const rows = items.length
     ? el('ul', 'row-list', ...items.map(checklistRow))
     : el('div', 'empty-state',
-        el('span', 'empty-icon', icon(filter === 'completed' ? 'check' : 'bookmark')),
+        el('span', 'empty-icon', icon(filter === 'completed' ? 'check' : 'list')),
         el('h3', '', filter === 'completed' ? 'Nog niets afgevinkt' : 'Wat wil je als eerste doen?'),
         el('p', '', filter === 'completed'
           ? 'Afgeronde activiteiten verschijnen hier zodra je ze afvinkt.'
@@ -491,8 +495,8 @@ function catalogView(category) {
   return el('section', 'catalog', el('div', 'catalog-heading', el('h1', '', label), el('p', '', intro)), mount);
 }
 
-function infoLine(symbol, label, text) {
-  return el('div', 'info-line', icon(symbol), el('div', '', el('dt', '', label), el('dd', '', text)));
+function infoLine(symbol, label, ...content) {
+  return el('div', 'info-line', icon(symbol), el('div', '', el('dt', '', label), el('dd', '', ...content)));
 }
 
 function disclosure(label, symbol, set, id, body, preview) {
@@ -526,11 +530,32 @@ function externalSource(source) {
   return el('li', '', node);
 }
 
+function mapLink(label, href) {
+  const node = link(href, 'map-link', label);
+  node.target = '_blank';
+  node.rel = 'noopener noreferrer';
+  return node;
+}
+
 function detailView(entry) {
   const previous = categories[lastSection] || categories[entry.category];
-  const locationInfo = [infoLine('pin', entry.category === 'kleding' ? 'Waar te krijgen' : 'Exacte startplek', entry.where)];
+  const locationInfo = [];
+  if (entry.weaponType) locationInfo.push(infoLine('target', 'Wapentype', entry.weaponType));
+  if (entry.category === 'sidequests') {
+    locationInfo.push(infoLine('key', 'Voordat je begint', entry.requires));
+    if (entry.ready) locationInfo.push(infoLine('check', 'Zo herken je je voortgang', entry.ready));
+    if (entry.prerequisites?.length) {
+      locationInfo.push(infoLine('list', 'Eerdere delen', el('ul', 'location-links',
+        ...entry.prerequisites.map(id => el('li', '', link('#gids/' + id, 'map-link', entries.get(id).title))))));
+    }
+  }
+  locationInfo.push(infoLine('pin', entry.category === 'kleding' ? 'Waar te krijgen' : 'Exacte startplek', entry.where));
+  if (entry.mapLinks?.length) {
+    locationInfo.push(infoLine('compass', 'Interactieve kaart', el('ul', 'location-links',
+      ...entry.mapLinks.map(([label, href]) => el('li', '', mapLink(label, href))))));
+  }
   if (entry.mapCue) locationInfo.push(infoLine('compass', 'Zo vind je de plek', entry.mapCue));
-  locationInfo.push(infoLine('key', 'Vereisten', entry.requires));
+  if (entry.category !== 'sidequests') locationInfo.push(infoLine('key', 'Vereisten', entry.requires));
   if (entry.priority) locationInfo.push(infoLine('clock', 'Goed om te weten', entry.priority));
   const actions = el('div', 'detail-actions', addButton(entry));
   actions.id = 'detail-actions';
@@ -546,8 +571,9 @@ function detailView(entry) {
     entry.setup ? el('section', 'detail-body', el('h2', '', entry.setupTitle || 'Setup en attachments'),
       el('ul', 'steps', ...entry.setup.map(step => el('li', '', step)))) : '',
     entry.route ? el('section', 'detail-body', el('h2', '', entry.routeTitle || 'Alle locaties'),
-      el('dl', 'route-list', ...entry.route.map(([name, where]) =>
-        el('div', '', el('dt', '', name), el('dd', '', where))))) : '',
+      el('dl', 'route-list', ...entry.route.map(([name, where, href, mapLabel = 'Bekijk op de kaart']) =>
+        el('div', '', el('dt', '', name), el('dd', '', where,
+          href ? mapLink(mapLabel, href) : ''))))) : '',
     el('div', 'disclosures',
       disclosure('Toon tips', 'eye', openTips, entry.id, entry.tips.map(tip => el('p', '', tip)), true),
       disclosure('Bronnen bekijken', 'book', openSources, entry.id, [

@@ -188,6 +188,9 @@ svg { width: 1.25rem; height: 1.25rem; flex: 0 0 auto; }
 .info-line svg { margin-top: .15rem; color: var(--violet); }
 .info-line dt { font-size: .8rem; color: var(--dim); }
 .info-line dd { margin: .1rem 0 0; color: var(--text); }
+.location-links { padding: 0; margin: 0; list-style: none; }
+.map-link { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--orange-light); }
+.route-list .map-link { display: flex; width: fit-content; }
 .detail-body h2 { margin-top: 1.55rem; margin-bottom: .75rem; }
 .steps { display: grid; gap: .65rem; padding-left: 1.65rem; max-width: 65ch; margin: 0; }
 .steps li { padding-left: .2rem; }
