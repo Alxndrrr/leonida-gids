@@ -141,7 +141,7 @@ function showGate(message = '', focus = true) {
   openSources.clear();
   syncState = 'synced';
   setLoginError(message);
-  document.title = 'Leonida Gids · GTA VI';
+  document.title = 'Grand Theft Auto VI gids';
   if (focus) ui['access-code'].focus();
 }
 
@@ -218,7 +218,7 @@ function signOut(message, { revoke = false } = {}) {
   ui['login-form'].reset();
   ui['access-code'].type = 'password';
   ui['show-code'].replaceChildren(icon('eye'));
-  ui['show-code'].setAttribute('aria-label', 'Toegangscode tonen');
+  ui['show-code'].setAttribute('aria-label', 'Wachtwoord tonen');
   ui['show-code'].setAttribute('aria-pressed', 'false');
   showGate(message);
 }
@@ -236,7 +236,7 @@ async function refreshList() {
     if (changed) updateListView();
   } catch (error) {
     if (current !== token || version !== listVersion) return;
-    if (error.status === 401) signOut('Je sessie is verlopen. Open de gids opnieuw met je code.');
+    if (error.status === 401) signOut('Je sessie is verlopen. Open de gids opnieuw met je wachtwoord.');
     else if (syncState !== 'error') setSyncState('error');
   } finally {
     syncing = false;
@@ -263,7 +263,7 @@ async function changeList(id, action, completed = false) {
     if (action === 'remove') notification = 'Van je lijst verwijderd';
   } catch (error) {
     if (current !== token) return;
-    if (error.status === 401) signOut('Je sessie is verlopen. Open de gids opnieuw met je code.');
+    if (error.status === 401) signOut('Je sessie is verlopen. Open de gids opnieuw met je wachtwoord.');
     else {
       setSyncState('error');
       notification = error.status === 409
@@ -452,7 +452,9 @@ function externalSource(source) {
 
 function detailView(entry) {
   const previous = categories[lastSection] || categories[entry.category];
-  const locationInfo = [infoLine('pin', 'Startplek', entry.where), infoLine('key', 'Vereisten', entry.requires)];
+  const locationInfo = [infoLine('pin', 'Exacte startplek', entry.where)];
+  if (entry.mapCue) locationInfo.push(infoLine('compass', 'Zo vind je de plek', entry.mapCue));
+  locationInfo.push(infoLine('key', 'Vereisten', entry.requires));
   if (entry.priority) locationInfo.push(infoLine('clock', 'Goed om te weten', entry.priority));
   const actions = el('div', 'detail-actions', addButton(entry));
   actions.id = 'detail-actions';
@@ -488,7 +490,7 @@ function renderPage(focus = false) {
     : route.section === 'lijst' ? homeView() : catalogView(route.section);
   ui.screen.replaceChildren(content);
   updateProgress();
-  document.title = (entry?.title || categories[route.section]?.label || 'Gids') + ' · Leonida Gids';
+  document.title = (entry?.title || categories[route.section]?.label || 'Gids') + ' · Grand Theft Auto VI gids';
   if (focus) {
     window.scrollTo(0, 0);
     ui.screen.focus({ preventScroll: true });
@@ -529,7 +531,7 @@ ui['show-code'].addEventListener('click', () => {
   const reveal = ui['access-code'].type === 'password';
   ui['access-code'].type = reveal ? 'text' : 'password';
   ui['show-code'].replaceChildren(icon(reveal ? 'eyeOff' : 'eye'));
-  ui['show-code'].setAttribute('aria-label', reveal ? 'Toegangscode verbergen' : 'Toegangscode tonen');
+  ui['show-code'].setAttribute('aria-label', reveal ? 'Wachtwoord verbergen' : 'Wachtwoord tonen');
   ui['show-code'].setAttribute('aria-pressed', String(reveal));
 });
 ui['access-code'].addEventListener('input', () => setLoginError());
@@ -541,7 +543,7 @@ ui['login-form'].addEventListener('submit', async event => {
   setLoginBusy(true);
   setLoginError();
   try {
-    const { token: credential } = await api('/session', { method: 'POST', body: { code: ui['access-code'].value } }, null);
+    const { token: credential } = await api('/session', { method: 'POST', body: { password: ui['access-code'].value } }, null);
     token = credential;
     await unlock(token);
     storage.write(token);
@@ -550,8 +552,10 @@ ui['login-form'].addEventListener('submit', async event => {
     token = null;
     storage.write(null);
     setLoginError(error.status === 401
-      ? 'Deze toegangscode klopt niet. Controleer de code en probeer het opnieuw.'
-      : 'De gids is tijdelijk niet bereikbaar. Probeer het zo opnieuw.');
+      ? 'Dit wachtwoord klopt niet. Controleer het wachtwoord en probeer het opnieuw.'
+      : error.status === 429
+        ? 'Te veel pogingen. Probeer het over een kwartier opnieuw.'
+        : 'De gids is tijdelijk niet bereikbaar. Probeer het zo opnieuw.');
   } finally {
     setLoginBusy(false);
     checking = false;
@@ -576,7 +580,7 @@ if (token) {
   checking = true;
   setLoginBusy(true);
   unlock(token).catch(error => {
-    if (error.status === 401) signOut('Je sessie is verlopen. Open de gids opnieuw met je code.');
+    if (error.status === 401) signOut('Je sessie is verlopen. Open de gids opnieuw met je wachtwoord.');
     else showGate('De gids is tijdelijk niet bereikbaar. Probeer het zo opnieuw.', false);
   }).finally(() => {
     checking = false;

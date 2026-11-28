@@ -65,10 +65,9 @@ svg { width: 1.25rem; height: 1.25rem; flex: 0 0 auto; }
 .skip-link { position: absolute; z-index: 6; top: .5rem; left: .5rem; padding: .65rem 1rem; color: var(--abyss); background: var(--orange-light); border-radius: .5rem; transform: translateY(-160%); }
 .skip-link:focus { transform: none; }
 
-.wordmark { display: inline-flex; align-items: center; gap: .65rem; white-space: nowrap; width: max-content; max-width: 100%; font: 800 1.95rem/.95 'Barlow Condensed', sans-serif; letter-spacing: -.02em; text-decoration: none; }
+.wordmark { display: inline-flex; align-items: center; gap: .65rem; min-width: 0; max-width: 100%; font: 800 1.65rem/.95 'Barlow Condensed', sans-serif; letter-spacing: -.02em; text-decoration: none; }
 .wordmark-secondary { color: var(--orange); }
 .brand-icon { width: 2rem; height: 2rem; background: url('icon.svg') center / contain; flex: 0 0 auto; }
-.brand-edition { font: 650 .75rem/1 'Instrument Sans', sans-serif; letter-spacing: .035em; color: var(--muted); border: 1px solid var(--line); border-radius: .35rem; padding: .35rem .38rem; }
 
 .gate { position: relative; display: grid; min-height: 100vh; min-height: 100svh; isolation: isolate; background: var(--midnight); }
 .gate-content { display: flex; flex-direction: column; justify-content: space-between; gap: 3.5rem; width: 100%; max-width: 38rem; min-height: 100%; margin-inline: auto; padding: max(1.35rem, env(safe-area-inset-top)) max(1.35rem, env(safe-area-inset-right)) max(1.35rem, env(safe-area-inset-bottom)) max(1.35rem, env(safe-area-inset-left)); }
@@ -76,7 +75,7 @@ svg { width: 1.25rem; height: 1.25rem; flex: 0 0 auto; }
 .gate-main { padding-top: 8rem; }
 .gate-main h1 { font-size: 3.625rem; }
 .gate-main > p:first-of-type { color: var(--muted); max-width: 34ch; margin: .9rem 0 1.7rem; }
-.gate-art { position: absolute; z-index: -1; inset: 0 0 auto; height: 22rem; background: linear-gradient(0deg, var(--midnight) 3%, #18182d26 70%), url('leonida-dusk.jpg') 65% 42% / cover; }
+.gate-art { position: absolute; z-index: -1; inset: 0 0 auto; height: 22rem; background: linear-gradient(0deg, var(--midnight) 3%, #18182d26 70%), url('rockstar-vice-city-harbour.jpg') 65% 42% / cover; }
 .gate-credit, .gate-note { color: var(--dim); font-size: .84rem; }
 .gate-note { margin-top: 1rem; }
 #login-form { display: grid; gap: .55rem; max-width: 26rem; }
@@ -119,7 +118,7 @@ svg { width: 1.25rem; height: 1.25rem; flex: 0 0 auto; }
 .footer { max-width: var(--page); margin: 2rem auto 0; padding: 1rem 1rem calc(5.25rem + env(safe-area-inset-bottom)); color: var(--dim); font-size: .8rem; }
 
 .hero { position: relative; isolation: isolate; display: flex; align-items: end; width: 100%; min-height: 15rem; padding: 1.2rem; overflow: hidden; border-radius: var(--radius); background: #20304a; }
-.hero::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(0deg, #0c0d1b 0%, #0c0d1b9c 53%, #0c0d1b26 100%), url('leonida-dusk.jpg') 58% 49% / cover; }
+.hero::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(0deg, #0c0d1b 0%, #0c0d1b9c 53%, #0c0d1b26 100%), url('rockstar-vice-city-skyline.jpg') 58% 49% / cover; }
 .hero-copy { width: 100%; max-width: 23rem; }
 .hero h1 { font-size: 3.35rem; }
 .hero p { margin-top: .45rem; color: #eee1ef; }
@@ -224,7 +223,7 @@ progress::-moz-progress-bar { background: linear-gradient(90deg, var(--pink), va
   .sync-label { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
 }
 @media (max-width: 385px) {
-  .wordmark { gap: .45rem; font-size: 1.75rem; }
+  .wordmark { gap: .45rem; font-size: 1.42rem; }
 }
 @media (min-width: 700px) {
   h1 { font-size: 4.15rem; }
@@ -237,7 +236,7 @@ progress::-moz-progress-bar { background: linear-gradient(90deg, var(--pink), va
   .nav-link svg { width: 1.04rem; height: 1.04rem; }
   .main { padding: 1rem 1.75rem 0; }
   .hero { min-height: 18.5rem; padding: 1.75rem 2.35rem; }
-  .hero::before { background: linear-gradient(90deg, #0c0d1b 0%, #0c0d1bb8 43%, #0c0d1b18 77%), linear-gradient(0deg, #0c0d1b7a, transparent 45%), url('leonida-dusk.jpg') 50% 49% / cover; }
+  .hero::before { background: linear-gradient(90deg, #0c0d1b 0%, #0c0d1bb8 43%, #0c0d1b18 77%), linear-gradient(0deg, #0c0d1b7a, transparent 45%), url('rockstar-vice-city-skyline.jpg') 50% 49% / cover; }
   .hero h1 { font-size: 4.8rem; }
   .hero-copy { width: 70%; max-width: 33rem; }
   .hero-progress { margin-top: 1.55rem; max-width: 23rem; }
@@ -252,7 +251,7 @@ progress::-moz-progress-bar { background: linear-gradient(90deg, var(--pink), va
   .gate-content { padding: 2rem max(2.25rem, 6vw); max-width: none; }
   .gate-main { padding-top: 0; }
   .gate-main h1 { font-size: 5rem; }
-  .gate-art { position: relative; inset: auto; grid-column: 2; grid-row: 1; height: auto; background: linear-gradient(90deg, #18182d55, transparent 45%), url('leonida-dusk.jpg') 70% center / cover; }
+  .gate-art { position: relative; inset: auto; grid-column: 2; grid-row: 1; height: auto; background: linear-gradient(90deg, #18182d55, transparent 45%), url('rockstar-vice-city-harbour.jpg') 70% center / cover; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
