@@ -41,42 +41,24 @@ const nav = [
   { id: 'kleding', label: 'Kleding', icon: 'shirt', intro: 'Outfits voor Jason en Lucia, met screenshots en de winkels waar je de stukken vindt.' },
   { id: 'websites', label: 'Handige websites', icon: 'link' },
 ];
-const usefulSites = [
-  {
-    title: 'Kaarten',
-    sites: [
-      { name: 'GTABase · interactieve kaart', url: 'https://www.gtabase.com/gta-6/map/', description: 'Filter op winkels, verzamelobjecten, garages en activiteiten. Zet filters voor verhaalmissies uit om spoilers te vermijden.' },
-      { name: 'Rockstar Games · kaart van Leonida', url: 'https://www.rockstargames.com/VI/media', description: 'De officiële downloadbare kaart om plaatsen en regio’s op te zoeken of te printen.' },
-    ],
-  },
-  {
-    title: 'Gidsen',
-    sites: [
-      { name: 'PC Gamer · GTA VI-gids', url: 'https://www.pcgamer.com/games/grand-theft-auto/gta-6-guide/', description: 'Praktische uitleg over voertuigen, wapens, verborgen vondsten en spelmechanieken.' },
-      { name: 'GamesRadar+ · GTA VI-gids', url: 'https://www.gamesradar.com/games/grand-theft-auto/gta-6-guides-walkthroughs/', description: 'Losse gidsen voor locaties, kleding, puzzels en activiteiten.' },
-      { name: 'PowerPyx · sidequests', url: 'https://www.powerpyx.com/gta-6-all-strangers-freaks-side-missions/', description: 'Optionele opdrachten per hoofdstuk, met voorwaarden en links naar walkthroughs.' },
-    ],
-  },
-];
 
 const categories = Object.fromEntries(nav.map(item => [item.id, item]));
 const pinnable = new Set(['tips', 'wapens', 'kleding']);
 const openTips = new Set();
 const openSources = new Set();
-const storageKey = 'gta-guide/profile';
-const validProfile = /^[a-f0-9]{64}$/;
+const sessionKey = 'gta-guide/session';
+const migrationKey = 'gta-guide/import';
+const profileKey = 'gta-guide/profile';
+const validToken = /^[a-f0-9]{64}$/;
+const listKey = 'gta-guide/shared-list';
+const queueKey = 'gta-guide/shared-queue';
+const secure = location.protocol === 'https:' || !apiOrigin;
 const storage = {
   read(key) { try { return localStorage.getItem(key); } catch { return null; } },
   write(key, value) { try { localStorage.setItem(key, value); } catch { /* Storage can be disabled. */ } },
+  remove(key) { try { localStorage.removeItem(key); } catch { /* Storage can be disabled. */ } },
 };
-const incoming = /^#sync=([a-f0-9]{64})$/.exec(location.hash)?.[1];
-if (incoming) history.replaceState(null, '', location.pathname + location.search + '#lijst');
-const stored = storage.read(storageKey);
-const token = incoming || (validProfile.test(stored ?? '') ? stored :
-  Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, '0')).join(''));
-storage.write(storageKey, token);
-const listKey = 'gta-guide/list/' + token;
-const queueKey = 'gta-guide/queue/' + token;
+let token = storage.read(sessionKey);
 
 function readArray(key) {
   try {
@@ -87,6 +69,37 @@ function readArray(key) {
   }
 }
 
+function legacyList(profile) {
+  if (!validToken.test(profile ?? '')) return null;
+  const items = readArray('gta-guide/list/' + profile).filter(item =>
+    /^[a-z0-9-]{1,72}$/.test(item?.id ?? '') && typeof item.completed === 'boolean');
+  return { profile, items: items.slice(0, 100) };
+}
+
+function findMigration() {
+  const hash = location.hash;
+  if (!secure) return legacyList(/^#sync=([a-f0-9]{64})$/.exec(hash)?.[1] ?? storage.read(profileKey));
+  const code = /^#import=([a-zA-Z0-9+/=]{1,16000})$/.exec(hash)?.[1];
+  const oldProfile = /^#sync=([a-f0-9]{64})$/.exec(hash)?.[1];
+  let migration = legacyList(oldProfile);
+  if (code) {
+    try { migration = JSON.parse(atob(code)); } catch { /* Invalid transfer link. */ }
+  }
+  if (hash.startsWith('#import=') || hash.startsWith('#sync=')) {
+    history.replaceState(null, '', location.pathname + location.search + '#lijst');
+  }
+  if (migration?.items && Array.isArray(migration.items)) {
+    storage.write(migrationKey, JSON.stringify(migration));
+    return migration;
+  }
+  try {
+    return JSON.parse(storage.read(migrationKey)) ?? legacyList(storage.read(profileKey));
+  } catch {
+    return legacyList(storage.read(profileKey));
+  }
+}
+
+let migration = findMigration();
 let guide;
 let entries = new Map();
 let list = new Map(readArray(listKey).map(item => [item.id, item]));
@@ -188,6 +201,70 @@ function renderNav(active) {
   ui.navigation.replaceChildren(...nav.map(item => navItem(item, item.id === active)));
 }
 
+function lockGuide() {
+  token = null;
+  storage.remove(sessionKey);
+  guide = undefined;
+  entries.clear();
+  ui.menu.open = false;
+  ui.menu.hidden = true;
+  document.title = 'Grand Theft Auto VI gids';
+  loginView('Log opnieuw in om verder te gaan.');
+}
+
+function connectionView() {
+  const url = new URL('https://gta.a7x.nl/');
+  if (migration) url.hash = 'import=' + btoa(JSON.stringify(migration));
+  ui.screen.replaceChildren(el('section', 'access-panel',
+    el('h1', '', 'Open de beveiligde gids'),
+    link(url.href, 'button button-primary', migration ? 'Neem taken en pins mee' : 'Open de gids')));
+}
+
+function loginView(message = '') {
+  const password = el('input', 'access-password');
+  password.id = 'guide-password';
+  password.name = 'password';
+  password.type = 'password';
+  password.autocomplete = 'current-password';
+  password.required = true;
+  password.maxLength = 128;
+  const label = el('label', '', 'Wachtwoord');
+  label.htmlFor = password.id;
+  const status = el('p', 'access-status', message);
+  status.setAttribute('role', 'status');
+  const submit = button('button button-primary', 'Inloggen');
+  submit.type = 'submit';
+  const form = el('form', 'access-form', label, password, submit, status);
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    submit.disabled = true;
+    status.textContent = '';
+    try {
+      const session = await api('/session', { method: 'POST', body: { password: password.value } }, null);
+      password.value = '';
+      token = session.token;
+      storage.write(sessionKey, token);
+      await unlockGuide();
+    } catch (error) {
+      status.textContent = error.status === 401 ? 'Dit wachtwoord klopt niet.'
+        : error.status === 429 ? 'Te veel pogingen. Probeer het over een kwartier opnieuw.'
+          : 'Inloggen lukt nu niet. Probeer het straks opnieuw.';
+    } finally {
+      submit.disabled = false;
+    }
+  });
+  ui.screen.replaceChildren(el('section', 'access-panel', el('h1', '', 'Inloggen'), form));
+}
+
+async function unlockGuide() {
+  guide = await api('/guide');
+  entries = new Map(guide.entries.map(entry => [entry.id, entry]));
+  ui.menu.hidden = false;
+  renderPage();
+  refreshList();
+}
+
 function storeList() {
   storage.write(listKey, JSON.stringify([...list.values()]));
 }
@@ -202,11 +279,18 @@ function syncList(items) {
 }
 
 async function refreshList() {
-  if (syncing || !guide || document.hidden) return;
+  if (syncing || !guide || !token || document.hidden) return;
   syncing = true;
   let synced = false;
   try {
     let result;
+    if (migration) {
+      await api('/list/import', { method: 'POST', body: migration });
+      migration = null;
+      storage.remove(migrationKey);
+      storage.remove(profileKey);
+      toast('Bestaande taken en pins meegenomen');
+    }
     while (queue.length) {
       const { id, action, completed } = queue[0];
       try {
@@ -221,7 +305,8 @@ async function refreshList() {
     result ??= await api('/list');
     if (!queue.length && syncList(result.items)) updateListView();
     synced = true;
-  } catch {
+  } catch (error) {
+    if (error.status === 401) lockGuide();
     // Leave local changes queued for the next connection.
   } finally {
     syncing = false;
@@ -383,7 +468,7 @@ function websitesView() {
   return el('section', 'catalog website-catalog',
     el('div', 'catalog-heading', el('h1', '', 'Handige websites'),
       el('p', '', 'Externe websites kunnen verhaalspoilers bevatten.')),
-    el('div', 'category-groups', ...usefulSites.map(group =>
+    el('div', 'category-groups', ...guide.usefulSites.map(group =>
       el('section', 'category-group', el('h2', '', group.title),
         el('ul', 'row-list', ...group.sites.map(site => {
           const destination = link(site.url, 'website-link',
@@ -506,7 +591,7 @@ function updateListView(previousAction, nextFilter) {
   } else if (route.detail) {
     const entry = entries.get(route.detail);
     if (entry) document.getElementById('detail-actions')?.replaceChildren(addButton(entry));
-  } else {
+  } else if (route.section !== 'websites') {
     const items = route.section === 'must-do' ? featuredEntries()
       : guide.entries.filter(entry => entry.category === route.section);
     document.getElementById('catalog-mount')?.replaceChildren(categoryGroups(items, route.section));
@@ -545,21 +630,19 @@ window.addEventListener('storage', event => {
 });
 setInterval(refreshList, 15000);
 
-ui.screen.append(el('p', 'loading-message', 'Gids laden…'));
-fetch(new URL('./catalog.json?v=3', import.meta.url))
-  .then(response => {
-    if (!response.ok) throw new Error('Catalogus niet bereikbaar');
-    return response.json();
-  })
-  .then(catalog => {
-    guide = catalog;
-    entries = new Map(catalog.entries.map(entry => [entry.id, entry]));
-    renderPage();
-    if (incoming) toast('Privélijst gekoppeld');
-    refreshList();
-  })
-  .catch(() => {
+if (!secure) {
+  connectionView();
+} else if (!validToken.test(token ?? '')) {
+  loginView();
+} else {
+  ui.screen.append(el('p', 'loading-message', 'Gids laden…'));
+  unlockGuide().catch(error => {
+    if (error.status === 401) {
+      lockGuide();
+      return;
+    }
     const retry = button('button button-secondary', 'Opnieuw laden');
     retry.addEventListener('click', () => location.reload());
     ui.screen.replaceChildren(el('section', 'empty-state', el('h1', '', 'De gids laadt niet'), retry));
   });
+}

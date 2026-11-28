@@ -120,6 +120,11 @@ svg { width: 1.25rem; height: 1.25rem; flex: 0 0 auto; }
 .main:focus { outline: none; }
 .home { max-width: 50rem; }
 .footer { max-width: var(--page); margin: 2rem auto 0; padding: 1rem 1rem max(1.2rem, env(safe-area-inset-bottom)); color: var(--dim); font-size: .8rem; }
+.access-panel { display: grid; gap: 1.15rem; max-width: 24rem; margin: 1.5rem auto; }
+.access-form { display: grid; gap: .55rem; }
+.access-password { width: 100%; min-height: 3.1rem; padding: .6rem .85rem; border: 1px solid var(--line); border-radius: .7rem; background: var(--midnight); color: var(--text); }
+.access-form .button { margin-top: .35rem; }
+.access-status { color: var(--blush); }
 
 .section-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .55rem .75rem; margin-bottom: .85rem; }
 .checklist-panel { min-width: 0; }
