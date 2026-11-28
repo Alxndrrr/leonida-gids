@@ -421,31 +421,23 @@ function infoLine(symbol, label, text) {
 
 function disclosure(label, symbol, set, id, body, preview) {
   const text = el('span', '', label);
+  const labels = preview
+    ? [el('span', 'tips-closed', label), el('span', 'tips-open', 'Verberg tips')]
+    : [text];
   const chevron = icon('chevron');
   chevron.classList.add('disclosure-chevron');
   const node = el('details', 'disclosure',
-    el('summary', '', icon(symbol), text, chevron),
+    el('summary', '', icon(symbol), ...labels, chevron),
     el('div', 'disclosure-body', ...body));
-  if (preview) {
-    const blur = el('div', 'obscured-preview', el('span'), el('span'));
-    blur.setAttribute('aria-hidden', 'true');
-    const group = el('div', '', node, blur);
-    group.className = 'tip-disclosure';
-    node.open = set.has(id);
-    text.textContent = node.open ? 'Verberg tips' : 'Toon tips';
-    const reflect = () => {
-      if (node.open) set.add(id); else set.delete(id);
-      text.textContent = node.open ? 'Verberg tips' : 'Toon tips';
-      blur.hidden = node.open;
-    };
-    reflect();
-    node.addEventListener('toggle', reflect);
-    return group;
-  }
   node.open = set.has(id);
   node.addEventListener('toggle', () => {
     if (node.open) set.add(id); else set.delete(id);
   });
+  if (preview) {
+    const blur = el('div', 'obscured-preview', el('span'), el('span'));
+    blur.setAttribute('aria-hidden', 'true');
+    return el('div', 'tip-disclosure', node, blur);
+  }
   return node;
 }
 

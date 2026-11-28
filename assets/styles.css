@@ -1,6 +1,6 @@
 @font-face {
-  font-family: Geist;
-  src: url('geist-variable.woff2') format('woff2');
+  font-family: 'Instrument Sans';
+  src: url('instrument-sans-variable.woff2') format('woff2');
   font-weight: 400 700;
   font-display: swap;
 }
@@ -40,7 +40,7 @@ html { min-width: 280px; background: var(--ink); }
 body {
   margin: 0;
   color: var(--text);
-  font: 400 1rem/1.55 Geist, system-ui, sans-serif;
+  font: 400 1rem/1.55 'Instrument Sans', system-ui, sans-serif;
   background: var(--ink);
   -webkit-font-smoothing: antialiased;
 }
@@ -68,7 +68,7 @@ svg { width: 1.25rem; height: 1.25rem; flex: 0 0 auto; }
 .wordmark { display: inline-flex; align-items: center; gap: .65rem; white-space: nowrap; width: max-content; max-width: 100%; font: 800 1.95rem/.95 'Barlow Condensed', sans-serif; letter-spacing: -.02em; text-decoration: none; }
 .wordmark-secondary { color: var(--orange); }
 .brand-icon { width: 2rem; height: 2rem; background: url('icon.svg') center / contain; flex: 0 0 auto; }
-.brand-edition { font: 650 .69rem/1 Geist, sans-serif; letter-spacing: .035em; color: var(--muted); border: 1px solid var(--line); border-radius: .35rem; padding: .35rem .38rem; }
+.brand-edition { font: 650 .75rem/1 'Instrument Sans', sans-serif; letter-spacing: .035em; color: var(--muted); border: 1px solid var(--line); border-radius: .35rem; padding: .35rem .38rem; }
 
 .gate { position: relative; display: grid; min-height: 100vh; min-height: 100svh; isolation: isolate; background: var(--midnight); }
 .gate-content { display: flex; flex-direction: column; justify-content: space-between; gap: 3.5rem; width: 100%; max-width: 38rem; min-height: 100%; margin-inline: auto; padding: max(1.35rem, env(safe-area-inset-top)) max(1.35rem, env(safe-area-inset-right)) max(1.35rem, env(safe-area-inset-bottom)) max(1.35rem, env(safe-area-inset-left)); }
@@ -216,14 +216,15 @@ progress::-moz-progress-bar { background: linear-gradient(90deg, var(--pink), va
 .obscured-preview { display: grid; gap: .22rem; padding: .13rem .85rem .85rem 2.68rem; }
 .obscured-preview span { width: min(15rem, 80%); height: .14rem; background: #a996b765; filter: blur(2px); }
 .obscured-preview span + span { width: min(11rem, 60%); }
-.disclosure[open] .obscured-preview { display: none; }
+.disclosure[open] + .obscured-preview, .disclosure[open] .tips-closed { display: none; }
+.disclosure:not([open]) .tips-open { display: none; }
 .toast { position: fixed; z-index: 5; right: max(1rem, env(safe-area-inset-right)); bottom: calc(4.55rem + env(safe-area-inset-bottom)); left: max(1rem, env(safe-area-inset-left)); width: max-content; max-width: calc(100% - 2rem); padding: .72rem .9rem; border-radius: .7rem; background: #3a2c46; color: var(--text); box-shadow: 0 10px 24px #0006; font-weight: 550; font-size: .9rem; }
 
-@media (max-width: 385px) {
+@media (max-width: 520px) {
   .sync-label { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+}
+@media (max-width: 385px) {
   .wordmark { gap: .45rem; font-size: 1.75rem; }
-  .brand-edition { font-size: .61rem; }
-  .nav-link { font-size: .65rem; }
 }
 @media (min-width: 700px) {
   h1 { font-size: 4.15rem; }
@@ -238,8 +239,8 @@ progress::-moz-progress-bar { background: linear-gradient(90deg, var(--pink), va
   .hero { min-height: 18.5rem; padding: 1.75rem 2.35rem; }
   .hero::before { background: linear-gradient(90deg, #0c0d1b 0%, #0c0d1bb8 43%, #0c0d1b18 77%), linear-gradient(0deg, #0c0d1b7a, transparent 45%), url('leonida-dusk.jpg') 50% 49% / cover; }
   .hero h1 { font-size: 4.8rem; }
-  .hero-copy { width: 70%; }
-  .hero-progress { margin-top: 1.55rem; }
+  .hero-copy { width: 70%; max-width: 33rem; }
+  .hero-progress { margin-top: 1.55rem; max-width: 23rem; }
   .home-grid { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 1.65rem; margin-top: 1.85rem; }
   .section-header { min-height: 2.25rem; }
   .empty-state { padding: 1.4rem; }
