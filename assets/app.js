@@ -27,11 +27,11 @@ const icons = {
 };
 
 const ui = Object.fromEntries([
-  'screen', 'navigation', 'sync-status', 'sync-link', 'toast',
+  'screen', 'navigation', 'menu', 'menu-toggle', 'toast',
 ].map(id => [id, document.getElementById(id)]));
 
 const nav = [
-  { id: 'lijst', label: 'Mijn lijst', icon: 'list' },
+  { id: 'lijst', label: 'Todo', icon: 'list' },
   { id: 'must-do', label: 'Must do', icon: 'star', intro: 'Optionele activiteiten die er op jouw punt in het spel uitspringen.' },
   { id: 'sidequests', label: 'Sidequests', icon: 'sidequests', intro: 'Optionele opdrachten die je al kunt starten.' },
   { id: 'easter-eggs', label: 'Easter eggs', icon: 'sparkles', intro: 'Verborgen vondsten en verwijzingen om onderweg te ontdekken.' },
@@ -39,7 +39,26 @@ const nav = [
   { id: 'tips', label: 'Tips & tricks', icon: 'book', intro: 'Snelle vondsten, slimme routes en handige boosts. Pin wat je wilt terugvinden op de homepage.' },
   { id: 'wapens', label: 'Wapens', icon: 'target', intro: 'Geselecteerde in-game wapens met vindplaats en aanbevolen uitrusting.' },
   { id: 'kleding', label: 'Kleding', icon: 'shirt', intro: 'Outfits voor Jason en Lucia, met screenshots en de winkels waar je de stukken vindt.' },
+  { id: 'websites', label: 'Handige websites', icon: 'link' },
 ];
+const usefulSites = [
+  {
+    title: 'Kaarten',
+    sites: [
+      { name: 'GTABase · interactieve kaart', url: 'https://www.gtabase.com/gta-6/map/', description: 'Filter op winkels, verzamelobjecten, garages en activiteiten. Zet filters voor verhaalmissies uit om spoilers te vermijden.' },
+      { name: 'Rockstar Games · kaart van Leonida', url: 'https://www.rockstargames.com/VI/media', description: 'De officiële downloadbare kaart om plaatsen en regio’s op te zoeken of te printen.' },
+    ],
+  },
+  {
+    title: 'Gidsen',
+    sites: [
+      { name: 'PC Gamer · GTA VI-gids', url: 'https://www.pcgamer.com/games/grand-theft-auto/gta-6-guide/', description: 'Praktische uitleg over voertuigen, wapens, verborgen vondsten en spelmechanieken.' },
+      { name: 'GamesRadar+ · GTA VI-gids', url: 'https://www.gamesradar.com/games/grand-theft-auto/gta-6-guides-walkthroughs/', description: 'Losse gidsen voor locaties, kleding, puzzels en activiteiten.' },
+      { name: 'PowerPyx · sidequests', url: 'https://www.powerpyx.com/gta-6-all-strangers-freaks-side-missions/', description: 'Optionele opdrachten per hoofdstuk, met voorwaarden en links naar walkthroughs.' },
+    ],
+  },
+];
+
 const categories = Object.fromEntries(nav.map(item => [item.id, item]));
 const pinnable = new Set(['tips', 'wapens', 'kleding']);
 const openTips = new Set();
@@ -76,7 +95,6 @@ let filter = 'open';
 let syncing = false;
 let toastTimer;
 let lastSection = 'lijst';
-let syncState = 'local';
 
 function el(tag, className, ...children) {
   const node = document.createElement(tag);
@@ -149,18 +167,6 @@ function toast(message) {
   toastTimer = setTimeout(() => { ui.toast.hidden = true; }, 3100);
 }
 
-const syncLabels = {
-  synced: ['check', 'Gesynchroniseerd'],
-  pending: ['sync', 'Opslaan…'],
-  local: ['clock', 'Lokaal bewaard'],
-};
-function setSyncState(state) {
-  syncState = state;
-  const [symbol, label] = syncLabels[state];
-  ui['sync-status'].className = 'sync-status sync-' + state;
-  ui['sync-status'].replaceChildren(icon(symbol), el('span', 'sync-label', label));
-}
-
 function readRoute() {
   const hash = location.hash.slice(1);
   if (hash.startsWith('gids/')) return { detail: hash.slice(5) };
@@ -176,20 +182,10 @@ function navItem(item, active) {
 }
 
 function renderNav(active) {
-  if (ui.navigation.dataset.active === active && ui.navigation.childElementCount) {
-    const mobile = ui.navigation.querySelector('details');
-    if (mobile) mobile.open = false;
-    return;
-  }
+  ui.menu.open = false;
+  if (ui.navigation.dataset.active === active) return;
   ui.navigation.dataset.active = active;
-  const links = nav.map(item => navItem(item, item.id === active));
-  const overflow = nav.slice(3);
-  const summary = el('summary', 'nav-link', icon('more'), el('span', '', 'Meer'));
-  if (overflow.some(item => item.id === active)) summary.classList.add('nav-active');
-  const menu = el('details', 'mobile-menu', summary, el('div', 'mobile-nav-links',
-    ...overflow.map(item => navItem(item, item.id === active))));
-  links.slice(3).forEach(node => node.classList.add('wide-only'));
-  ui.navigation.replaceChildren(...links, menu);
+  ui.navigation.replaceChildren(...nav.map(item => navItem(item, item.id === active)));
 }
 
 function storeList() {
@@ -208,7 +204,7 @@ function syncList(items) {
 async function refreshList() {
   if (syncing || !guide || document.hidden) return;
   syncing = true;
-  if (queue.length) setSyncState('pending');
+  let synced = false;
   try {
     let result;
     while (queue.length) {
@@ -224,12 +220,12 @@ async function refreshList() {
     }
     result ??= await api('/list');
     if (!queue.length && syncList(result.items)) updateListView();
-    setSyncState(queue.length ? 'pending' : 'synced');
+    synced = true;
   } catch {
-    setSyncState('local');
+    // Leave local changes queued for the next connection.
   } finally {
     syncing = false;
-    if (queue.length && syncState === 'pending') refreshList();
+    if (queue.length && synced) refreshList();
   }
 }
 
@@ -370,39 +366,32 @@ function checklist() {
         el('p', '', filter === 'completed'
           ? 'Afgeronde activiteiten verschijnen hier zodra je ze afvinkt.'
           : taskItems().length ? 'Je hebt alles op je lijst afgevinkt.' : 'Bewaar een activiteit uit de gids met het plusteken.'),
-        filter === 'open' ? link('#must-do', 'button button-secondary button-small', 'Bekijk Must do') : '',
+        filter === 'open' ? link('#sidequests', 'button button-secondary button-small', 'Bekijk sidequests') : '',
       );
   return el('div', '', filters, el('div', 'list-area', rows));
 }
 
-function updateProgress() {
-  const progress = document.getElementById('progress');
-  if (!progress) return;
-  const tasks = taskItems();
-  const complete = tasks.filter(item => item.completed).length;
-  progress.max = Math.max(1, tasks.length);
-  progress.value = complete;
-  const label = complete + ' van ' + tasks.length + ' afgevinkt';
-  progress.setAttribute('aria-label', label);
-  document.getElementById('progress-value').textContent = label;
+function homeView() {
+  const listMount = Object.assign(el('div', 'checklist-mount', checklist()), { id: 'checklist-mount' });
+  const pins = Object.assign(el('div', 'pins-mount', pinnedView()), { id: 'pins-mount' });
+  return el('div', 'home',
+    el('section', 'checklist-panel', el('div', 'section-header', el('h1', '', 'Todo')), listMount),
+    pins);
 }
 
-function homeView() {
-  const hero = el('section', 'hero',
-    el('div', 'hero-copy', el('h1', '', 'Mijn speellijst'),
-      el('p', '', guide.progress),
-      el('div', 'hero-progress', el('div', 'progress-meta', el('span', '', 'Voortgang'),
-        Object.assign(el('span', 'progress-value'), { id: 'progress-value' })),
-      Object.assign(el('progress'), { id: 'progress' }))));
-  const listMount = el('div', 'checklist-mount', checklist());
-  listMount.id = 'checklist-mount';
-  const recMount = el('div', '', activityList(featuredEntries().slice(0, 4)));
-  recMount.id = 'recommendations-mount';
-  const pins = Object.assign(el('div', 'pins-mount', pinnedView()), { id: 'pins-mount' });
-  return el('div', 'home', hero, pins, el('div', 'home-grid',
-    el('section', 'checklist-panel', el('div', 'section-header', el('h2', '', 'Afvinklijst')), listMount),
-    el('section', 'recommendations', el('div', 'section-header', el('h2', '', 'Must do'),
-      link('#must-do', '', 'Alles bekijken')), recMount)));
+function websitesView() {
+  return el('section', 'catalog website-catalog',
+    el('div', 'catalog-heading', el('h1', '', 'Handige websites'),
+      el('p', '', 'Externe websites kunnen verhaalspoilers bevatten.')),
+    el('div', 'category-groups', ...usefulSites.map(group =>
+      el('section', 'category-group', el('h2', '', group.title),
+        el('ul', 'row-list', ...group.sites.map(site => {
+          const destination = link(site.url, 'website-link',
+            el('span', 'row-title', site.name), el('span', 'activity-summary', site.description));
+          destination.target = '_blank';
+          destination.rel = 'noopener noreferrer nofollow';
+          return el('li', '', destination);
+        }))))));
 }
 
 function featuredEntries() {
@@ -496,9 +485,9 @@ function renderPage(focus = false) {
   renderNav(route.detail ? lastSection : active);
   if (route.section) lastSection = route.section;
   const content = route.detail ? (entry ? detailView(entry) : missingView())
-    : route.section === 'lijst' ? homeView() : catalogView(route.section);
+    : route.section === 'lijst' ? homeView()
+      : route.section === 'websites' ? websitesView() : catalogView(route.section);
   ui.screen.replaceChildren(content);
-  updateProgress();
   document.title = (entry?.title || categories[route.section]?.label || 'Gids') + ' · Grand Theft Auto VI gids';
   if (focus) {
     window.scrollTo(0, 0);
@@ -514,8 +503,6 @@ function updateListView(previousAction, nextFilter) {
   if (route.section === 'lijst') {
     document.getElementById('checklist-mount')?.replaceChildren(checklist());
     document.getElementById('pins-mount')?.replaceChildren(pinnedView());
-    document.getElementById('recommendations-mount')?.replaceChildren(activityList(featuredEntries().slice(0, 4)));
-    updateProgress();
   } else if (route.detail) {
     const entry = entries.get(route.detail);
     if (entry) document.getElementById('detail-actions')?.replaceChildren(addButton(entry));
@@ -533,15 +520,16 @@ function updateListView(previousAction, nextFilter) {
   }
 }
 
-ui['sync-link'].append(icon('link'));
-ui['sync-link'].addEventListener('click', async () => {
-  const url = new URL(location.href);
-  url.hash = 'sync=' + token;
-  try {
-    await navigator.clipboard.writeText(url.href);
-    toast('Privélink gekopieerd. Open deze op je andere apparaat.');
-  } catch {
-    window.prompt('Kopieer deze privélink voor je andere apparaat.', url.href);
+ui.navigation.addEventListener('click', event => {
+  if (event.target.closest('a')) ui.menu.open = false;
+});
+document.addEventListener('click', event => {
+  if (ui.menu.open && !ui.menu.contains(event.target)) ui.menu.open = false;
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && ui.menu.open) {
+    ui.menu.open = false;
+    ui['menu-toggle'].focus();
   }
 });
 
@@ -557,7 +545,6 @@ window.addEventListener('storage', event => {
 });
 setInterval(refreshList, 15000);
 
-setSyncState('local');
 ui.screen.append(el('p', 'loading-message', 'Gids laden…'));
 fetch(new URL('./catalog.json?v=3', import.meta.url))
   .then(response => {

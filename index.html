@@ -4,13 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111222">
-  <meta name="robots" content="noindex, nofollow">
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+  <meta name="referrer" content="no-referrer">
   <meta name="description" content="Je persoonlijke speelgids voor GTA VI.">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://cdn.mos.cms.futurecdn.net; font-src 'self'; connect-src 'self' https://leonida-gids-api.alex-263.workers.dev; base-uri 'none'; form-action 'self'; object-src 'none'">
   <link rel="icon" href="assets/rockstar-gta-vi-logo.png" type="image/png">
   <link rel="preload" href="assets/barlow-condensed-800.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="assets/styles.css?v=3">
-  <script type="module" src="assets/app.js?v=3"></script>
+  <link rel="stylesheet" href="assets/styles.css?v=4">
+  <script type="module" src="assets/app.js?v=4"></script>
   <title>Grand Theft Auto VI gids</title>
 </head>
 <body>
@@ -18,17 +19,19 @@
   <div class="app" id="app">
     <header class="header">
       <div class="header-inner">
-        <a class="wordmark" href="#lijst" aria-label="Grand Theft Auto VI gids, mijn lijst">
+        <a class="wordmark" href="#lijst" aria-label="Grand Theft Auto VI gids, Todo">
           <img class="brand-icon" src="assets/rockstar-gta-vi-logo.png" alt="" width="44" height="44">
           <span class="wordmark-name">Grand Theft Auto VI <span class="wordmark-secondary">gids</span></span>
         </a>
-        <div class="header-tools">
-          <span class="sync-status" id="sync-status" role="status"></span>
-          <button class="icon-button" type="button" id="sync-link" aria-label="Synchronisatielink kopiëren" title="Synchronisatielink kopiëren"></button>
-        </div>
+        <details class="site-menu" id="menu">
+          <summary class="icon-button menu-toggle" id="menu-toggle" aria-label="Menu">
+            <svg class="menu-open-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+            <svg class="menu-close-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </summary>
+          <nav class="navigation" id="navigation" aria-label="Gids"></nav>
+        </details>
       </div>
     </header>
-    <nav class="navigation" id="navigation" aria-label="Gids"></nav>
     <main class="main" id="screen" tabindex="-1"></main>
     <footer class="footer">Onafhankelijke gids voor GTA VI · Beeld © Rockstar Games</footer>
   </div>
