@@ -315,9 +315,13 @@ async function refreshList() {
 
 function changeList(id, action, completed = false) {
   const entry = entries.get(id);
-  if (action === 'add') list.set(id, list.get(id) ?? { id, completed: false });
-  if (action === 'remove') list.delete(id);
-  if (action === 'complete') list.set(id, { id, completed });
+  const current = list.get(id);
+  const item = { id, saved: isSaved(current), completed: current?.completed ?? false };
+  if (action === 'add') item.saved = true;
+  if (action === 'remove') item.saved = false;
+  if (action === 'complete') item.completed = completed;
+  if (item.saved || item.completed) list.set(id, item);
+  else list.delete(id);
   storeList();
   queue.push({ id, action, completed });
   storage.write(queueKey, JSON.stringify(queue));
@@ -325,7 +329,12 @@ function changeList(id, action, completed = false) {
   const pin = pinnable.has(entry?.category);
   if (action === 'add') toast(pin ? 'Vastgepind op de homepage' : 'Toegevoegd aan je lijst');
   if (action === 'remove') toast(pin ? 'Pin verwijderd' : 'Van je lijst verwijderd');
+  if (action === 'complete') toast(completed ? 'Gemarkeerd als gedaan' : 'Markering ongedaan gemaakt');
   refreshList();
+}
+
+function isSaved(item) {
+  return Boolean(item && item.saved !== false);
 }
 
 function typeIcon(entry) {
@@ -337,7 +346,7 @@ function metaLine(symbol, text) {
 }
 
 function addButton(entry, compact = false) {
-  const saved = list.has(entry.id);
+  const saved = isSaved(list.get(entry.id));
   const pin = pinnable.has(entry.category);
   const verb = saved ? (pin ? 'Pin verwijderen' : 'Van mijn lijst verwijderen')
     : (pin ? 'Pin op de homepage' : 'Zet op mijn lijst');
@@ -352,12 +361,17 @@ function addButton(entry, compact = false) {
   return node;
 }
 
+function doneLabel(entry) {
+  return list.get(entry.id)?.completed ? el('span', 'row-meta done-status', icon('check'), 'Gedaan') : '';
+}
+
 function activityRow(entry, extended = false) {
   const summary = link(entryHref(entry), 'row-main', el('span', 'row-title', entry.title));
   if (entry.weaponType) summary.append(metaLine('target', entry.weaponType));
   summary.append(metaLine('pin', entry.place));
   if (entry.priority) summary.append(el('span', 'row-meta priority', entry.priority));
-  if (extended) summary.append(el('span', 'activity-summary', entry.summary));
+  if (extended) summary.append(el('span', 'activity-summary', entry.reward || entry.summary));
+  summary.append(doneLabel(entry));
   return el('li', 'activity-row', typeIcon(entry), summary, addButton(entry, true));
 }
 
@@ -388,7 +402,7 @@ function categoryGroups(items, category) {
       ? el('ul', 'outfit-grid', ...group.map(entry => el('li', 'outfit-card',
           link(entryHref(entry), 'outfit-photo-link', outfitImage(entry)),
           el('div', 'outfit-card-caption',
-            link(entryHref(entry), 'row-main', el('span', 'row-title', entry.title), metaLine('pin', entry.place)),
+            link(entryHref(entry), 'row-main', el('span', 'row-title', entry.title), metaLine('pin', entry.place), doneLabel(entry)),
             addButton(entry, true)))))
       : activityList(group, true);
     result.append(el('section', 'category-group', el('h2', '', name), list));
@@ -396,45 +410,54 @@ function categoryGroups(items, category) {
   return result;
 }
 
-function taskItems() {
-  return [...list.values()].filter(item => !pinnable.has(entries.get(item.id)?.category));
+function pinnedView() {
+  if (filter === 'completed') return '';
+  const pinned = [...list.values()].filter(item => isSaved(item) && pinnable.has(entries.get(item.id)?.category));
+  return pinned.length ? el('section', 'recommendations',
+    el('div', 'section-header', el('h2', '', 'Vastgepind')),
+    el('ul', 'row-list', ...pinned.map(checklistRow))) : '';
 }
 
-function pinnedView() {
-  const pinned = [...list.keys()].map(id => entries.get(id)).filter(entry => pinnable.has(entry?.category));
-  return pinned.length ? el('section', 'recommendations',
-    el('div', 'section-header', el('h2', '', 'Vastgepind')), activityList(pinned)) : '';
+function doneControl(id, title, labeled = false) {
+  const completed = list.get(id)?.completed ?? false;
+  const checkbox = document.createElement('input');
+  checkbox.type = 'checkbox';
+  checkbox.checked = completed;
+  checkbox.dataset.listAction = id + ':check';
+  checkbox.setAttribute('aria-label', (completed ? 'Maak ongedaan' : 'Markeer als gedaan') + ' · ' + title);
+  checkbox.addEventListener('change', () => changeList(id, 'complete', checkbox.checked));
+  return labeled ? el('label', 'button button-secondary detail-done check-control', checkbox,
+    completed ? 'Gedaan' : 'Markeer als gedaan') : el('label', 'check-control', checkbox);
 }
 
 function checklistRow(item) {
   const entry = entries.get(item.id);
   const title = entry?.title || 'Activiteit uit een eerdere editie';
-  const checkbox = document.createElement('input');
-  checkbox.type = 'checkbox';
-  checkbox.checked = item.completed;
-  checkbox.dataset.listAction = item.id + ':check';
-  checkbox.setAttribute('aria-label', title + ' afvinken');
-  checkbox.addEventListener('change', () => changeList(item.id, 'complete', checkbox.checked));
   const rowClass = 'row-main' + (item.completed ? ' is-completed' : '');
   const titleElement = el('span', 'row-title', title);
   const info = entry
     ? link(entryHref(entry), rowClass, titleElement, metaLine('pin', entry.place))
     : el('div', rowClass, titleElement);
-  const remove = iconButton('close', 'Verwijder ' + title, 'remove-button');
-  remove.dataset.listAction = item.id + ':remove';
-  remove.addEventListener('click', () => changeList(item.id, 'remove'));
-  return el('li', 'check-row', el('label', 'check-control', checkbox), info, remove);
+  let remove = '';
+  if (isSaved(item)) {
+    const label = pinnable.has(entry?.category) ? 'Pin verwijderen' : 'Van mijn lijst verwijderen';
+    remove = iconButton('close', label + ' · ' + title, 'remove-button');
+    remove.dataset.listAction = item.id + ':remove';
+    remove.addEventListener('click', () => changeList(item.id, 'remove'));
+  }
+  return el('li', 'check-row', doneControl(item.id, title), info, remove);
 }
 
 function checklist() {
-  const completed = taskItems().filter(item => item.completed);
-  const outstanding = taskItems().filter(item => !item.completed);
+  const completed = [...list.values()].filter(item => item.completed);
+  const outstanding = [...list.values()].filter(item =>
+    isSaved(item) && !item.completed && !pinnable.has(entries.get(item.id)?.category));
   const filters = el('div', 'filters');
   filters.setAttribute('role', 'group');
   filters.setAttribute('aria-label', 'Toon taken');
   for (const [id, label, count] of [
     ['open', 'Te doen', outstanding.length],
-    ['completed', 'Afgevinkt', completed.length],
+    ['completed', 'Gedaan', completed.length],
   ]) {
     const toggle = button('filter', label, el('span', 'filter-count', String(count)));
     toggle.setAttribute('aria-pressed', String(id === filter));
@@ -451,10 +474,10 @@ function checklist() {
     ? el('ul', 'row-list', ...items.map(checklistRow))
     : el('div', 'empty-state',
         el('span', 'empty-icon', icon(filter === 'completed' ? 'check' : 'list')),
-        el('h3', '', filter === 'completed' ? 'Nog niets afgevinkt' : 'Wat wil je als eerste doen?'),
+        el('h3', '', filter === 'completed' ? 'Nog niets gedaan' : 'Wat wil je als eerste doen?'),
         el('p', '', filter === 'completed'
-          ? 'Afgeronde activiteiten verschijnen hier zodra je ze afvinkt.'
-          : taskItems().length ? 'Je hebt alles op je lijst afgevinkt.' : 'Bewaar een activiteit uit de gids met het plusteken.'),
+          ? 'Markeer een item als gedaan om het hier terug te zien.'
+          : completed.length ? 'Er staan geen open taken op je Todo.' : 'Bewaar een activiteit uit de gids met het plusteken.'),
         filter === 'open' ? link('#sidequests', 'button button-secondary button-small', 'Bekijk sidequests') : '',
       );
   return el('div', '', filters, el('div', 'list-area', rows));
@@ -537,6 +560,10 @@ function mapLink(label, href) {
   return node;
 }
 
+function detailActions(entry) {
+  return [addButton(entry), doneControl(entry.id, entry.title, true)];
+}
+
 function detailView(entry) {
   const previous = categories[lastSection] || categories[entry.category];
   const locationInfo = [];
@@ -549,6 +576,8 @@ function detailView(entry) {
         ...entry.prerequisites.map(id => el('li', '', link('#gids/' + id, 'map-link', entries.get(id).title))))));
     }
   }
+  if (entry.reward) locationInfo.push(infoLine('star', 'Wat levert het op?', entry.reward));
+  if (entry.reason) locationInfo.push(infoLine('compass', 'Waarom doen?', entry.reason));
   locationInfo.push(infoLine('pin', entry.category === 'kleding' ? 'Waar te krijgen' : 'Exacte startplek', entry.where));
   if (entry.mapLinks?.length) {
     locationInfo.push(infoLine('compass', 'Interactieve kaart', el('ul', 'location-links',
@@ -557,7 +586,7 @@ function detailView(entry) {
   if (entry.mapCue) locationInfo.push(infoLine('compass', 'Zo vind je de plek', entry.mapCue));
   if (entry.category !== 'sidequests') locationInfo.push(infoLine('key', 'Vereisten', entry.requires));
   if (entry.priority) locationInfo.push(infoLine('clock', 'Goed om te weten', entry.priority));
-  const actions = el('div', 'detail-actions', addButton(entry));
+  const actions = el('div', 'detail-actions', ...detailActions(entry));
   actions.id = 'detail-actions';
   return el('article', 'detail',
     link('#' + previous.id, 'back-link', icon('back'), previous.label),
@@ -616,7 +645,7 @@ function updateListView(previousAction, nextFilter) {
     document.getElementById('pins-mount')?.replaceChildren(pinnedView());
   } else if (route.detail) {
     const entry = entries.get(route.detail);
-    if (entry) document.getElementById('detail-actions')?.replaceChildren(addButton(entry));
+    if (entry) document.getElementById('detail-actions')?.replaceChildren(...detailActions(entry));
   } else if (route.section !== 'websites') {
     const items = route.section === 'must-do' ? featuredEntries()
       : guide.entries.filter(entry => entry.category === route.section);

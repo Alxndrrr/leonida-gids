@@ -152,6 +152,7 @@ svg { width: 1.25rem; height: 1.25rem; flex: 0 0 auto; }
 .row-title { font-weight: 650; line-height: 1.32; overflow-wrap: anywhere; }
 .row-meta { display: flex; align-items: center; gap: .33rem; flex-wrap: wrap; color: var(--muted); font-size: .79rem; line-height: 1.35; }
 .row-meta svg { width: .85rem; height: .85rem; }
+.done-status { color: var(--green); }
 .remove-button { color: var(--dim); }
 .remove-button:hover:not(:disabled) { color: var(--blush); }
 
@@ -183,6 +184,8 @@ svg { width: 1.25rem; height: 1.25rem; flex: 0 0 auto; }
 .detail-title { max-width: 19ch; }
 .detail-intro { font-size: 1.025rem; }
 .detail-actions { display: flex; align-items: center; gap: .65rem; flex-wrap: wrap; }
+.detail-done { display: inline-flex; }
+.detail-done:has(:checked) { color: var(--green); }
 .detail-info { display: grid; gap: .85rem; margin: 1.4rem 0; padding: 1.05rem; background: var(--midnight); border: 1px solid var(--line); border-radius: var(--radius); }
 .info-line { display: grid; grid-template-columns: 1.3rem 1fr; gap: .66rem; }
 .info-line svg { margin-top: .15rem; color: var(--violet); }
